@@ -1,0 +1,1 @@
+# Main-world adapter seed

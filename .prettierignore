@@ -1,0 +1,15 @@
+.agent/
+.agents/
+.claude/
+.codex/
+.github/
+_bmad/
+_bmad-output/
+coverage/
+dist/
+node_modules/
+playwright-report/
+release/evidence/
+test-results/
+yarn.lock
+public/icons/*.png

@@ -1,0 +1,15 @@
+node_modules/
+.yarn/
+coverage/
+dist/
+test-results/
+playwright-report/
+.DS_Store
+
+# Verification output is a run-local artifact. A verdict committed into the
+# commit it attests to can never match `git rev-parse HEAD`, so it is
+# regenerated per run by `yarn verify:release` and never checked in.
+release/verification_verdict.json
+release/verification_verdict.json.*.tmp
+release/evidence/
+release/package_inventory.json

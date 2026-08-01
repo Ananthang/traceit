@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "permitted_scope": "tools/verification/**",
+  "status": "expired",
+  "active_exemptions": [],
+  "expired_by": "src/**",
+  "reason": "Production bootstrap sources now exist and have complete 100% coverage evidence."
+}

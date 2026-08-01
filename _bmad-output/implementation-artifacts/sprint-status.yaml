@@ -1,0 +1,99 @@
+# generated: 2026-08-01
+# last_updated: 2026-08-01
+# project: traceit
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: {project-root}/_bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# Action Item Status:
+#   - open: Committed during a retrospective, not yet addressed
+#   - in-progress: Actively being worked on
+#   - done: Completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+# - Retrospective appends its action items to action_items; sprint-status surfaces open ones
+
+generated: 2026-08-01
+last_updated: 2026-08-01
+project: traceit
+project_key: NOKEY
+tracking_system: file-system
+story_location: "{project-root}/_bmad-output/implementation-artifacts"
+
+development_status:
+  epic-1: in-progress
+  1-1-repository-toolchain-and-mv3-bootstrap: done
+  1-2-protocol-persistence-and-verification-contract-skeletons: ready-for-dev
+  1-3-design-tokens-and-primitive-scaffold: ready-for-dev
+  1-4-tester-sees-capture-readiness-before-starting: ready-for-dev
+  1-5-tester-configures-evidence-streams-and-session-details: ready-for-dev
+  1-6-tester-gives-informed-consent-before-any-capture: ready-for-dev
+  1-7-synchronized-session-clock: ready-for-dev
+  1-8-tester-starts-capture-via-explicit-source-selection: ready-for-dev
+  1-9-console-evidence-capture: ready-for-dev
+  1-10-network-fetch-xhr-evidence-capture: ready-for-dev
+  1-11-user-action-navigation-and-marker-evidence-capture: ready-for-dev
+  1-12-video-audio-evidence-capture: ready-for-dev
+  1-13-stable-event-ids-and-idempotent-retry: ready-for-dev
+  1-14-hud-recording-controls-and-elapsed-time: ready-for-dev
+  1-15-capture-health-visibility: ready-for-dev
+  1-16-pause-and-resume-semantics: ready-for-dev
+  1-17-stop-finalize-and-enter-review: ready-for-dev
+  1-18-configurable-safety-limits: ready-for-dev
+  1-19-storage-quota-pressure-handling: ready-for-dev
+  1-20-durable-session-reconstruction-after-suspension: ready-for-dev
+  1-21-startup-recovery-of-unclean-sessions: ready-for-dev
+  1-22-local-review-investigation: ready-for-dev
+  epic-1-retrospective: optional
+
+  epic-2: in-progress
+  2-1-reversible-evidence-protection: ready-for-dev
+  2-2-privacy-and-gap-review-before-export: ready-for-dev
+  2-3-deterministic-traceit-archive-export: ready-for-dev
+  2-4-export-progress-cancellation-and-safe-retry: ready-for-dev
+  2-5-local-session-library-management: ready-for-dev
+  2-6-storage-use-retention-control-and-durable-deletion: ready-for-dev
+  2-7-privacy-safe-operational-diagnostics: ready-for-dev
+  epic-2-retrospective: optional
+
+  epic-3: in-progress
+  3-1-hostile-archive-validation-before-rendering: ready-for-dev
+  3-2-current-and-legacy-archive-compatibility: ready-for-dev
+  3-3-developer-investigation-tools: ready-for-dev
+  3-4-viewer-packaging-and-responsive-investigation: ready-for-dev
+  epic-3-retrospective: optional
+
+  epic-4: in-progress
+  4-1-evidence-safe-extension-updates: ready-for-dev
+  4-2-first-run-and-update-communication: ready-for-dev
+  4-3-reproducible-clean-builds-and-signed-release-provenance: ready-for-dev
+  4-4-store-listing-policy-records-and-staged-publication: ready-for-dev
+  4-5-final-cross-product-verification-and-release-gate: ready-for-dev
+  epic-4-retrospective: optional

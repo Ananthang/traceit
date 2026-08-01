@@ -1,0 +1,45 @@
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The release verdict is the single merge authority. Every blocking gate runs
+# through `yarn ci:verify`; external scanners remain non-authoritative.
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use pinned Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      # Dependencies must exist before Playwright browsers can be installed.
+      # The immutable-install gate re-runs this and is the authoritative check.
+      - name: Install dependencies
+        run: corepack yarn@4.17.1 install --immutable
+
+      - name: Install Playwright browsers
+        run: corepack yarn@4.17.1 playwright install --with-deps chromium
+
+      - name: Run the blocking verification gates
+        run: node ci/verify.mjs
+
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-evidence
+          path: |
+            release/verification_verdict.json
+            release/evidence/
+            release/package_inventory.json
+          if-no-files-found: warn

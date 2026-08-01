@@ -1,0 +1,1 @@
+# Current Archive adapter seed

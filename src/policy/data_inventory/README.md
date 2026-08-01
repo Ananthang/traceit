@@ -1,0 +1,1 @@
+# Data Inventory policy seed

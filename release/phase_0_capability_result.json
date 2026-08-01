@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-08-01",
+  "minimum_chrome_version": {
+    "value": "116",
+    "status": "provisional",
+    "basis": "Chrome 116 is the documented floor for service-worker tabCapture IDs consumed by an offscreen document.",
+    "remaining_evidence": [
+      "Capability matrix for the display-picker fallback",
+      "Branded stable Chrome verification on the supported OS matrix"
+    ]
+  },
+  "permissions": {
+    "status": "provisional",
+    "maximum_audited_set": [
+      "storage",
+      "offscreen",
+      "activeTab",
+      "scripting",
+      "tabCapture"
+    ],
+    "required_at_install": [
+      "storage",
+      "offscreen",
+      "activeTab",
+      "scripting",
+      "tabCapture"
+    ],
+    "point_of_use_optional": [],
+    "decision": "Retain the Architecture Spine maximum baseline for bootstrap. Story 1.8 must narrow or reclassify it using capability evidence before production release."
+  },
+  "benchmark_inputs": {
+    "duration_minutes": 60,
+    "storage_limit_gibibytes": 2,
+    "warning_percentages": [80, 90],
+    "status": "not-run",
+    "measured_results": null
+  },
+  "release_claim_authorized": false
+}

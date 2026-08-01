@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Tracet",
+  "version": "0.0.0",
+  "description": "Local-only evidence capture bootstrap.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "offscreen",
+    "activeTab",
+    "scripting",
+    "tabCapture"
+  ],
+  "background": {
+    "service_worker": "assets/service_worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "src/app/popup/index.html",
+    "default_title": "Tracet",
+    "default_icon": {
+      "16": "icons/icon_16.png",
+      "32": "icons/icon_32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon_16.png",
+    "32": "icons/icon_32.png",
+    "48": "icons/icon_48.png",
+    "128": "icons/icon_128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
+}

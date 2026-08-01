@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+
+:root {
+  color: #16324f;
+  background: #f5f7fa;
+  font-family: 'Inter Variable', sans-serif;
+  font-synthesis: none;
+}
+
+body {
+  margin: 0;
+}
+
+code {
+  font-family: 'JetBrains Mono Variable', monospace;
+}

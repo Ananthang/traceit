@@ -1,0 +1,27 @@
+Tracet Third-Party Notices
+==========================
+
+This file records the exact installed dependency and bundled-asset license inventory generated from the immutable Yarn lockfile.
+
+Bundled assets
+--------------
+
+- Inter Variable font — Copyright 2016 The Inter Project Authors — OFL-1.1.
+- JetBrains Mono Variable font — Copyright 2020 The JetBrains Mono Project Authors — OFL-1.1.
+- Lucide Circle Check icon — Copyright 2026 Lucide Icons and Contributors — ISC (with Feather-derived icons covered by MIT as detailed in the bundled Lucide license).
+- Tracet package icons and brand source — project-owned and distributed under the root MIT license.
+
+Full license texts for the bundled fonts and icon library are stored in `licenses/` in each distributable.
+
+Distributed dependency inventory
+--------------------------------
+
+- @fontsource-variable/inter@5.3.0 — OFL-1.1
+- @fontsource-variable/jetbrains-mono@5.3.0 — OFL-1.1
+- dexie@4.4.4 — Apache-2.0
+- lucide-react@1.27.0 — ISC
+- react-dom@19.2.8 — MIT
+- react@19.2.8 — MIT
+- zod@4.4.3 — MIT
+- zustand@5.0.14 — MIT
+
