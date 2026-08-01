@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tracet — color and typography directions</title>
+  <style>
+    /*
+      A — Neutral Instrument
+      Light: canvas #F6F7F9, surface #FFFFFF, subtle #EEF1F4, text #161A1F,
+      muted #5D6672, divider #DCE1E7, control #7C8794, action #245EA8,
+      selection #DCEAFE, focus #0B6BCD, recording #B3262D, warning #8A5B00,
+      success #176B3A, danger #8B1E3F.
+      Dark: canvas #171A1E, surface #1D2126, subtle #272C32, text #F3F5F7,
+      muted #AFB6BF, divider #343A42, control #8E98A5, action #79AFFF,
+      selection #263B57, focus #86B7FF, recording #FF746F, warning #F2C45C,
+      success #68D391, danger #FF6F9B.
+
+      B — Forensic Workstation
+      Light: canvas #F4F7F9, surface #FFFFFF, subtle #EAF0F3, text #0F1B24,
+      muted #50606B, divider #D7E0E5, control #71818B, action #006875,
+      selection #D4F0F2, focus #005FCC, recording #C13B2A, warning #876000,
+      success #0F6A47, danger #9E234D.
+      Dark: canvas #0E171C, surface #142128, subtle #1D2C34, text #EAF2F4,
+      muted #AAB8BE, divider #2D414B, control #86969E, action #68D0D7,
+      selection #193B42, focus #7AB7FF, recording #FF806F, warning #F1C85B,
+      success #68D49B, danger #FF73A1.
+
+      C — Accessible Clarity
+      Light: canvas #FAFAF7, surface #FFFFFF, subtle #F1F2EC, text #171814,
+      muted #575B52, divider #DFE1D8, control #73796E, action #4F5B9F,
+      selection #E8EAF8, focus #234FBD, recording #B12A37, warning #795D00,
+      success #26683D, danger #8D245C.
+      Dark: canvas #181A17, surface #20231F, subtle #292D28, text #F4F5EF,
+      muted #B8BDB2, divider #3A4038, control #8F968B, action #AEB8FF,
+      selection #30364F, focus #8FB1FF, recording #FF7A81, warning #E7C85C,
+      success #79D49A, danger #FF79B2.
+    */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0f1114;
+      color: #f3f4f6;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .page { width: min(1500px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0 64px; }
+    header { max-width: 820px; margin-bottom: 28px; }
+    h1 { margin: 0 0 10px; font-size: 30px; line-height: 1.2; }
+    header p { margin: 0; color: #b6bdc7; line-height: 1.6; }
+    .directions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .direction { overflow: hidden; border: 1px solid #303640; border-radius: 12px; background: #181b20; }
+    .intro { padding: 20px; border-bottom: 1px solid #303640; }
+    .eyebrow { margin: 0 0 7px; color: #9ba5b2; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    h2 { margin: 0 0 8px; font-size: 21px; }
+    .rationale { min-height: 82px; margin: 0; color: #c2c8d0; font-size: 13px; line-height: 1.55; }
+    .type-spec { margin-top: 14px; padding: 12px; border: 1px solid #343b45; border-radius: 8px; background: #111419; }
+    .type-spec strong { display: block; margin-bottom: 4px; font-size: 14px; }
+    .type-spec span { display: block; color: #aab2bd; font-size: 12px; line-height: 1.45; }
+    .type-a { font-family: Inter, system-ui, sans-serif; }
+    .type-b { font-family: "IBM Plex Sans", system-ui, sans-serif; }
+    .type-c { font-family: "Atkinson Hyperlegible", Arial, sans-serif; }
+    .previews { padding: 14px; display: grid; gap: 12px; }
+    .preview {
+      --canvas: #fff; --surface: #fff; --subtle: #eee; --text: #111; --muted: #666;
+      --divider: #ddd; --control: #777; --action: #145bc0; --on-action: #fff;
+      --selection: #e7effa; --focus: #1769d2; --recording: #ba2632;
+      --warning: #805a00; --success: #176b3a; --danger: #8b1e3f;
+      overflow: hidden; border: 1px solid var(--control); border-radius: 8px;
+      background: var(--canvas); color: var(--text);
+    }
+    .a.light { --canvas:#F6F7F9;--surface:#FFFFFF;--subtle:#EEF1F4;--text:#161A1F;--muted:#5D6672;--divider:#DCE1E7;--control:#7C8794;--action:#245EA8;--on-action:#FFFFFF;--selection:#DCEAFE;--focus:#0B6BCD;--recording:#B3262D;--warning:#8A5B00;--success:#176B3A;--danger:#8B1E3F; }
+    .a.dark { --canvas:#171A1E;--surface:#1D2126;--subtle:#272C32;--text:#F3F5F7;--muted:#AFB6BF;--divider:#343A42;--control:#8E98A5;--action:#79AFFF;--on-action:#101A28;--selection:#263B57;--focus:#86B7FF;--recording:#FF746F;--warning:#F2C45C;--success:#68D391;--danger:#FF6F9B; }
+    .b.light { --canvas:#F4F7F9;--surface:#FFFFFF;--subtle:#EAF0F3;--text:#0F1B24;--muted:#50606B;--divider:#D7E0E5;--control:#71818B;--action:#006875;--on-action:#FFFFFF;--selection:#D4F0F2;--focus:#005FCC;--recording:#C13B2A;--warning:#876000;--success:#0F6A47;--danger:#9E234D; }
+    .b.dark { --canvas:#0E171C;--surface:#142128;--subtle:#1D2C34;--text:#EAF2F4;--muted:#AAB8BE;--divider:#2D414B;--control:#86969E;--action:#68D0D7;--on-action:#06282C;--selection:#193B42;--focus:#7AB7FF;--recording:#FF806F;--warning:#F1C85B;--success:#68D49B;--danger:#FF73A1; }
+    .c.light { --canvas:#FAFAF7;--surface:#FFFFFF;--subtle:#F1F2EC;--text:#171814;--muted:#575B52;--divider:#DFE1D8;--control:#73796E;--action:#4F5B9F;--on-action:#FFFFFF;--selection:#E8EAF8;--focus:#234FBD;--recording:#B12A37;--warning:#795D00;--success:#26683D;--danger:#8D245C; }
+    .c.dark { --canvas:#181A17;--surface:#20231F;--subtle:#292D28;--text:#F4F5EF;--muted:#B8BDB2;--divider:#3A4038;--control:#8F968B;--action:#AEB8FF;--on-action:#181C46;--selection:#30364F;--focus:#8FB1FF;--recording:#FF7A81;--warning:#E7C85C;--success:#79D49A;--danger:#FF79B2; }
+    .mode { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--subtle); border-bottom:1px solid var(--divider); color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+    .review { padding: 10px; background: var(--canvas); }
+    .toolbar { display:flex; align-items:center; gap:7px; padding:9px; border-bottom:1px solid var(--divider); background:var(--surface); }
+    .session { min-width:0; flex:1; }
+    .session strong { display:block; overflow:hidden; font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+    .session small { display:block; margin-top:2px; color:var(--muted); font-size:10px; }
+    .status { color:var(--warning); font-size:10px; font-weight:700; }
+    .button { padding:6px 9px; border:1px solid var(--action); border-radius:5px; background:var(--action); color:var(--on-action); font:inherit; font-size:10px; font-weight:700; }
+    .workspace { display:grid; grid-template-columns:1.35fr .8fr; gap:8px; margin-top:8px; }
+    .timeline, .inspector { min-height:102px; border:1px solid var(--divider); background:var(--surface); }
+    .timeline h3, .inspector h3 { margin:0; padding:7px 8px; border-bottom:1px solid var(--divider); font-size:10px; }
+    .lane { display:grid; grid-template-columns:40px 1fr; align-items:center; gap:6px; padding:6px 8px; border-bottom:1px solid var(--divider); color:var(--muted); font-size:9px; }
+    .track { height:6px; border-radius:3px; background:var(--subtle); position:relative; }
+    .track::before { content:""; position:absolute; left:42%; top:-2px; width:3px; height:10px; border-radius:2px; background:var(--recording); }
+    .event { margin:7px; padding:7px; border-left:3px solid var(--focus); background:var(--selection); font-size:9px; line-height:1.45; }
+    .event code { color:var(--danger); font-family:var(--mono, ui-monospace, monospace); font-size:9px; }
+    .hud { display:flex; align-items:center; gap:7px; margin:8px auto 0; width:max-content; max-width:100%; padding:7px 9px; border:1px solid var(--control); border-radius:7px; background:var(--surface); box-shadow:0 8px 24px rgba(0,0,0,.16); font-size:10px; }
+    .rec { width:8px; height:8px; border-radius:50%; background:var(--recording); }
+    .timer { font-family:var(--mono, ui-monospace, monospace); font-variant-numeric:tabular-nums; }
+    .hud .stop { color:var(--recording); font-weight:700; }
+    .tokens { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:5px; padding:0 14px 16px; }
+    .chip { min-width:0; padding:7px 6px; border:1px solid #343b45; border-radius:6px; background:#111419; }
+    .swatch { width:100%; height:14px; margin-bottom:5px; border-radius:3px; background:var(--sw); }
+    .chip b, .chip code { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .chip b { font-size:9px; color:#d5d9df; }
+    .chip code { margin-top:2px; color:#8f99a7; font-size:9px; }
+    .risk { margin:0 14px 18px; padding:10px 11px; border-left:3px solid #697586; background:#111419; color:#b5bdc8; font-size:11px; line-height:1.5; }
+    footer { margin-top:22px; color:#9fa8b4; font-size:12px; line-height:1.6; }
+    @media (max-width: 1100px) { .directions { grid-template-columns:1fr; } .rationale { min-height:0; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>Tracet color + type directions</h1>
+      <p>All three directions preserve the same behavioral contract: neutral surfaces carry the interface; color communicates state, never decoration; recording and failure remain visibly distinct; focus, selection, and primary action have separate roles.</p>
+    </header>
+    <section class="directions">
+      <article class="direction type-a">
+        <div class="intro">
+          <p class="eyebrow">Direction A · continuity</p>
+          <h2>Neutral Instrument</h2>
+          <p class="rationale">A refined version of the current direction. Cool neutrals lower visual noise; familiar blue actions reduce relearning; separate rose danger prevents “recording” from reading as “failure.” Best when trust should come from conventional, unsurprising controls.</p>
+          <div class="type-spec"><strong>Inter + JetBrains Mono</strong><span>UI 400/500/600 · 1.45/1.3 line-height<br>Data 400/500 · tabular numbers · 1.5 line-height</span></div>
+        </div>
+        <div class="previews">
+          <div class="preview a light" style="--mono:'JetBrains Mono',ui-monospace,monospace"><div class="mode"><span>Light</span><span>Partial evidence</span></div><div class="review"><div class="toolbar"><div class="session"><strong>Checkout failure · Jul 29</strong><small>1 warning · 1 redaction</small></div><span class="status">Console gap</span><button class="button">Review privacy</button></div><div class="workspace"><div class="timeline"><h3>Session timeline</h3><div class="lane"><span>Video</span><i class="track"></i></div><div class="lane"><span>Console</span><i class="track"></i></div><div class="lane"><span>Network</span><i class="track"></i></div></div><div class="inspector"><h3>Event details</h3><div class="event">02:14 · Request failed<br><code>POST /checkout 500</code></div></div></div><div class="hud"><i class="rec"></i><b>Recording</b><span class="timer">02:14</span><span>Pause</span><span>Marker</span><span class="stop">Stop</span></div></div></div>
+          <div class="preview a dark" style="--mono:'JetBrains Mono',ui-monospace,monospace"><div class="mode"><span>Dark</span><span>Partial evidence</span></div><div class="review"><div class="toolbar"><div class="session"><strong>Checkout failure · Jul 29</strong><small>1 warning · 1 redaction</small></div><span class="status">Console gap</span><button class="button">Review privacy</button></div><div class="workspace"><div class="timeline"><h3>Session timeline</h3><div class="lane"><span>Video</span><i class="track"></i></div><div class="lane"><span>Console</span><i class="track"></i></div><div class="lane"><span>Network</span><i class="track"></i></div></div><div class="inspector"><h3>Event details</h3><div class="event">02:14 · Request failed<br><code>POST /checkout 500</code></div></div></div><div class="hud"><i class="rec"></i><b>Recording</b><span class="timer">02:14</span><span>Pause</span><span>Marker</span><span class="stop">Stop</span></div></div></div>
+        </div>
+        <div class="tokens">
+          <div class="chip" style="--sw:#245EA8"><i class="swatch"></i><b>action</b><code>#245EA8</code></div><div class="chip" style="--sw:#0B6BCD"><i class="swatch"></i><b>focus</b><code>#0B6BCD</code></div><div class="chip" style="--sw:#DCEAFE"><i class="swatch"></i><b>selection</b><code>#DCEAFE</code></div>
+          <div class="chip" style="--sw:#B3262D"><i class="swatch"></i><b>recording</b><code>#B3262D</code></div><div class="chip" style="--sw:#8A5B00"><i class="swatch"></i><b>warning</b><code>#8A5B00</code></div><div class="chip" style="--sw:#176B3A"><i class="swatch"></i><b>success</b><code>#176B3A</code></div>
+          <div class="chip" style="--sw:#8B1E3F"><i class="swatch"></i><b>danger</b><code>#8B1E3F</code></div><div class="chip" style="--sw:#7C8794"><i class="swatch"></i><b>control</b><code>#7C8794</code></div><div class="chip" style="--sw:#DCE1E7"><i class="swatch"></i><b>divider</b><code>#DCE1E7</code></div>
+        </div>
+        <p class="risk"><b>Trade-off:</b> maximally familiar and lowest migration risk, but can feel close to other engineering tools unless Tracet’s voice and state discipline stay strong.</p>
+      </article>
+
+      <article class="direction type-b">
+        <div class="intro">
+          <p class="eyebrow">Direction B · technical identity</p>
+          <h2>Forensic Workstation</h2>
+          <p class="rationale">Blue-green actions evoke calibrated instruments and separates navigation from the red capture channel. The Plex pairing makes UI and data feel like one technical family. Best when Tracet should feel unmistakably built for investigation.</p>
+          <div class="type-spec"><strong>IBM Plex Sans + IBM Plex Mono</strong><span>UI 400/500/600 · 1.45/1.3 line-height<br>Data 400/500 · tabular numbers · 1.5 line-height</span></div>
+        </div>
+        <div class="previews">
+          <div class="preview b light" style="--mono:'IBM Plex Mono',ui-monospace,monospace"><div class="mode"><span>Light</span><span>Partial evidence</span></div><div class="review"><div class="toolbar"><div class="session"><strong>Checkout failure · Jul 29</strong><small>1 warning · 1 redaction</small></div><span class="status">Console gap</span><button class="button">Review privacy</button></div><div class="workspace"><div class="timeline"><h3>Session timeline</h3><div class="lane"><span>Video</span><i class="track"></i></div><div class="lane"><span>Console</span><i class="track"></i></div><div class="lane"><span>Network</span><i class="track"></i></div></div><div class="inspector"><h3>Event details</h3><div class="event">02:14 · Request failed<br><code>POST /checkout 500</code></div></div></div><div class="hud"><i class="rec"></i><b>Recording</b><span class="timer">02:14</span><span>Pause</span><span>Marker</span><span class="stop">Stop</span></div></div></div>
+          <div class="preview b dark" style="--mono:'IBM Plex Mono',ui-monospace,monospace"><div class="mode"><span>Dark</span><span>Partial evidence</span></div><div class="review"><div class="toolbar"><div class="session"><strong>Checkout failure · Jul 29</strong><small>1 warning · 1 redaction</small></div><span class="status">Console gap</span><button class="button">Review privacy</button></div><div class="workspace"><div class="timeline"><h3>Session timeline</h3><div class="lane"><span>Video</span><i class="track"></i></div><div class="lane"><span>Console</span><i class="track"></i></div><div class="lane"><span>Network</span><i class="track"></i></div></div><div class="inspector"><h3>Event details</h3><div class="event">02:14 · Request failed<br><code>POST /checkout 500</code></div></div></div><div class="hud"><i class="rec"></i><b>Recording</b><span class="timer">02:14</span><span>Pause</span><span>Marker</span><span class="stop">Stop</span></div></div></div>
+        </div>
+        <div class="tokens">
+          <div class="chip" style="--sw:#006875"><i class="swatch"></i><b>action</b><code>#006875</code></div><div class="chip" style="--sw:#005FCC"><i class="swatch"></i><b>focus</b><code>#005FCC</code></div><div class="chip" style="--sw:#D4F0F2"><i class="swatch"></i><b>selection</b><code>#D4F0F2</code></div>
+          <div class="chip" style="--sw:#C13B2A"><i class="swatch"></i><b>recording</b><code>#C13B2A</code></div><div class="chip" style="--sw:#876000"><i class="swatch"></i><b>warning</b><code>#876000</code></div><div class="chip" style="--sw:#0F6A47"><i class="swatch"></i><b>success</b><code>#0F6A47</code></div>
+          <div class="chip" style="--sw:#9E234D"><i class="swatch"></i><b>danger</b><code>#9E234D</code></div><div class="chip" style="--sw:#71818B"><i class="swatch"></i><b>control</b><code>#71818B</code></div><div class="chip" style="--sw:#D7E0E5"><i class="swatch"></i><b>divider</b><code>#D7E0E5</code></div>
+        </div>
+        <p class="risk"><b>Trade-off:</b> strongest identity and clearest channel separation, but teal can imply “healthy” if action and success usage are not enforced as separate tokens.</p>
+      </article>
+
+      <article class="direction type-c">
+        <div class="intro">
+          <p class="eyebrow">Direction C · inclusive clarity</p>
+          <h2>Accessible Clarity</h2>
+          <p class="rationale">A slightly warmer neutral field reduces sterility, while indigo remains calm and authoritative. Atkinson prioritizes letter-shape recognition under pressure; Source Code Pro preserves technical rhythm. Best when legibility and approachability lead the brand.</p>
+          <div class="type-spec"><strong>Atkinson Hyperlegible + Source Code Pro</strong><span>UI 400/500/600 · 1.5/1.32 line-height<br>Data 400/600 · tabular numbers · 1.55 line-height</span></div>
+        </div>
+        <div class="previews">
+          <div class="preview c light" style="--mono:'Source Code Pro',ui-monospace,monospace"><div class="mode"><span>Light</span><span>Partial evidence</span></div><div class="review"><div class="toolbar"><div class="session"><strong>Checkout failure · Jul 29</strong><small>1 warning · 1 redaction</small></div><span class="status">Console gap</span><button class="button">Review privacy</button></div><div class="workspace"><div class="timeline"><h3>Session timeline</h3><div class="lane"><span>Video</span><i class="track"></i></div><div class="lane"><span>Console</span><i class="track"></i></div><div class="lane"><span>Network</span><i class="track"></i></div></div><div class="inspector"><h3>Event details</h3><div class="event">02:14 · Request failed<br><code>POST /checkout 500</code></div></div></div><div class="hud"><i class="rec"></i><b>Recording</b><span class="timer">02:14</span><span>Pause</span><span>Marker</span><span class="stop">Stop</span></div></div></div>
+          <div class="preview c dark" style="--mono:'Source Code Pro',ui-monospace,monospace"><div class="mode"><span>Dark</span><span>Partial evidence</span></div><div class="review"><div class="toolbar"><div class="session"><strong>Checkout failure · Jul 29</strong><small>1 warning · 1 redaction</small></div><span class="status">Console gap</span><button class="button">Review privacy</button></div><div class="workspace"><div class="timeline"><h3>Session timeline</h3><div class="lane"><span>Video</span><i class="track"></i></div><div class="lane"><span>Console</span><i class="track"></i></div><div class="lane"><span>Network</span><i class="track"></i></div></div><div class="inspector"><h3>Event details</h3><div class="event">02:14 · Request failed<br><code>POST /checkout 500</code></div></div></div><div class="hud"><i class="rec"></i><b>Recording</b><span class="timer">02:14</span><span>Pause</span><span>Marker</span><span class="stop">Stop</span></div></div></div>
+        </div>
+        <div class="tokens">
+          <div class="chip" style="--sw:#4F5B9F"><i class="swatch"></i><b>action</b><code>#4F5B9F</code></div><div class="chip" style="--sw:#234FBD"><i class="swatch"></i><b>focus</b><code>#234FBD</code></div><div class="chip" style="--sw:#E8EAF8"><i class="swatch"></i><b>selection</b><code>#E8EAF8</code></div>
+          <div class="chip" style="--sw:#B12A37"><i class="swatch"></i><b>recording</b><code>#B12A37</code></div><div class="chip" style="--sw:#795D00"><i class="swatch"></i><b>warning</b><code>#795D00</code></div><div class="chip" style="--sw:#26683D"><i class="swatch"></i><b>success</b><code>#26683D</code></div>
+          <div class="chip" style="--sw:#8D245C"><i class="swatch"></i><b>danger</b><code>#8D245C</code></div><div class="chip" style="--sw:#73796E"><i class="swatch"></i><b>control</b><code>#73796E</code></div><div class="chip" style="--sw:#DFE1D8"><i class="swatch"></i><b>divider</b><code>#DFE1D8</code></div>
+        </div>
+        <p class="risk"><b>Trade-off:</b> clearest at small sizes and least intimidating, but the warmer canvas and humanist letterforms make Tracet feel less austere than a pure engineering console.</p>
+      </article>
+    </section>
+    <footer>The previews use local fallbacks when the named fonts are not installed. The final build must bundle the selected families, record their licences, define metric-compatible fallbacks, and test control geometry with the primary fonts blocked.</footer>
+  </main>
+</body>
+</html>
