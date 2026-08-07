@@ -1,1 +1,124 @@
-export const PROTOCOL_CONTRACT_OWNER = 'reserved-for-story-1.2';
+import {
+  CONTEXTS,
+  ENVELOPE_KEYS,
+  EnvelopeHeaderSchema,
+  HEADER_KEYS,
+  LEGAL_ROUTES,
+  MAX_PAYLOAD_BYTES,
+  MAX_PAYLOAD_DEPTH,
+  MAX_PAYLOAD_NODES,
+  MAX_RESULT_TEXT,
+  MESSAGE_KINDS,
+  NONCE_PATTERN,
+  ORIGIN_PATTERN,
+  PROTOCOL_VERSION,
+  RESULT_CODES,
+  SESSION_ID_PATTERN,
+  BridgeEvidenceClaimsSchema,
+  ContextSchema,
+  DiscriminantSchema,
+  MessageKindSchema,
+  NonceSchema,
+  OriginSchema,
+  RuntimeEvidenceSchema,
+  SessionIdSchema,
+  ValidatedCommandHeaderSchema,
+  ValidatedEventHeaderSchema,
+  createNonceLedger,
+  fail,
+  isLegalRoute,
+  isPageBridge,
+  ok,
+  routeKey,
+} from './envelopes/envelope';
+import {
+  COMMAND_DISCRIMINANTS,
+  assertCatalogClosed,
+  assertCommandCatalogClosed,
+  assertStrictPayloadSchema,
+  commandDiscriminants,
+  lookupCommand,
+} from './commands/catalog';
+import {
+  EVENT_DISCRIMINANTS,
+  assertEventCatalogClosed,
+  eventDiscriminants,
+  lookupEvent,
+} from './events/catalog';
+import {
+  assertHeaderFieldCodes,
+  validateMessage,
+} from './validation/validate_message';
+
+// NOTE: `installCommandPayloadSchema`, `installEventPayloadSchema`, and their
+// reset counterparts are deliberately NOT re-exported here. They mutate the
+// fail-closed catalog, and exporting them from the production barrel handed
+// every importer the ability to install a permissive payload schema or to
+// reset one and force a permanent PAYLOAD_UNAVAILABLE. Each owning feature
+// story installs its schema by importing the catalog module directly.
+export {
+  COMMAND_DISCRIMINANTS,
+  CONTEXTS,
+  ENVELOPE_KEYS,
+  EVENT_DISCRIMINANTS,
+  HEADER_KEYS,
+  LEGAL_ROUTES,
+  MAX_PAYLOAD_BYTES,
+  MAX_PAYLOAD_DEPTH,
+  MAX_PAYLOAD_NODES,
+  MAX_RESULT_TEXT,
+  MESSAGE_KINDS,
+  NONCE_PATTERN,
+  ORIGIN_PATTERN,
+  PROTOCOL_VERSION,
+  RESULT_CODES,
+  SESSION_ID_PATTERN,
+  assertCatalogClosed,
+  assertCommandCatalogClosed,
+  assertEventCatalogClosed,
+  assertHeaderFieldCodes,
+  assertStrictPayloadSchema,
+  commandDiscriminants,
+  createNonceLedger,
+  eventDiscriminants,
+  fail,
+  isLegalRoute,
+  isPageBridge,
+  lookupCommand,
+  lookupEvent,
+  ok,
+  routeKey,
+  validateMessage,
+  BridgeEvidenceClaimsSchema,
+  ContextSchema,
+  DiscriminantSchema,
+  EnvelopeHeaderSchema,
+  MessageKindSchema,
+  NonceSchema,
+  OriginSchema,
+  RuntimeEvidenceSchema,
+  SessionIdSchema,
+  ValidatedCommandHeaderSchema,
+  ValidatedEventHeaderSchema,
+};
+
+export type {
+  CommandCatalogEntry,
+  CommandDiscriminant,
+  PayloadSchema,
+} from './commands/catalog';
+export type {EventCatalogEntry, EventDiscriminant} from './events/catalog';
+export type {
+  BridgeEvidence,
+  Context,
+  EnvelopeHeader,
+  MessageKind,
+  NonceLedger,
+  Result,
+  ResultCode,
+  RuntimeEvidence,
+  TrustedEvidence,
+  ValidatedCommand,
+  ValidatedEvent,
+  ValidatedMessage,
+} from './envelopes/envelope';

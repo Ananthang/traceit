@@ -44,8 +44,26 @@ test('AC-3 accepts the production graph and rejects every AD-1 negative fixture'
     'SIBLING_SURFACE_BOUNDARY',
     'REMOTE_IMPORT',
     'FORBIDDEN_CODE',
+    'PROTOCOL_BOUNDARY',
+    'PROTOCOL_INTERNAL_BOUNDARY',
+    'RAW_MESSAGING',
+    'CHROME_STORAGE_AUTHORITY_BOUNDARY',
+    'COMPETING_ENVELOPE',
+    'LAYER_GLOBAL_BOUNDARY',
   ]) {
     assert.match(invalid.stderr, new RegExp(code, 'u'));
+  }
+  for (const detail of [
+    'declares a competing envelope definition',
+    'redeclares a protocol catalog constant',
+    'hand-builds a raw protocol envelope literal',
+    'references the MessageEvent browser type',
+    'references the Window browser type',
+  ]) {
+    assert.ok(
+      invalid.stderr.includes(detail),
+      `expected "${detail}" in:\n${invalid.stderr}`,
+    );
   }
 });
 

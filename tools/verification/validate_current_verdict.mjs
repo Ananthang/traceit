@@ -2,9 +2,12 @@ import {spawnSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 
 import {
+  assertEvidenceCurrent,
+  assertVerdictBindingsCurrent,
   collectCheckoutBindingFiles,
   digestFiles,
   hashFile,
+  loadEvidenceByPath,
   useRepositoryRoot,
   validateVerdictShape,
 } from './verdict.mjs';
@@ -42,27 +45,9 @@ const expectedBindings = {
     'tsconfig.json',
   ]),
 };
-for (const [key, expected] of Object.entries(expectedBindings)) {
-  if (verdict[key] !== expected) throw new Error(`VERDICT_STALE:${key}`);
-}
-for (const [path, expectedHash] of Object.entries(verdict.evidence_hashes)) {
-  let actualHash;
-  try {
-    actualHash = await hashFile(path);
-  } catch (error) {
-    if (error.code === 'ENOENT') {
-      throw new Error(`VERDICT_EVIDENCE_STALE:${path}: file is missing`);
-    }
-    throw error;
-  }
-  if (actualHash !== expectedHash) {
-    throw new Error(`VERDICT_EVIDENCE_STALE:${path}`);
-  }
-  const evidence = JSON.parse(await readFile(path, 'utf8'));
-  if (evidence.run_id !== verdict.run_id || evidence.status !== 'passed') {
-    throw new Error(`VERDICT_EVIDENCE_PARTIAL:${path}`);
-  }
-}
+assertVerdictBindingsCurrent(verdict, expectedBindings);
+const evidenceByPath = await loadEvidenceByPath(verdict);
+assertEvidenceCurrent(verdict, evidenceByPath);
 process.stdout.write(
   `Verdict ${verdict.run_id} matches the current checkout.\n`,
 );

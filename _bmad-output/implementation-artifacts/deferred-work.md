@@ -11,3 +11,11 @@
 - **`requireRoot` throws at module scope with no catch** — `src/ui/components/bootstrap_surface.tsx:21-27`, called from all four surface entry points. A missing `#root` propagates `TRACET_ROOT_MISSING` out of module evaluation, rendering a blank surface with only a console error and no fallback UI. Deferred: the UI shell, error boundaries, and surface fallback behaviour are owned by Story 1.3 and later.
 
 - **Extension package exposes the source tree layout** — `public/manifest.json:19` hardcodes `default_popup: "src/app/popup/index.html"`, and the build emits that path into `dist/extension/`. Deferred: cosmetic packaging concern with no security or acceptance impact.
+
+## Deferred from: code review of story-1.2 (2026-08-01)
+
+- **`RAW_MESSAGING` boundary rule cannot coexist with a real transport adapter.** `tools/verification/boundaries.mjs` matches only `chrome.runtime.onMessage`, `chrome.runtime.sendMessage`, `window.postMessage`, and `addEventListener('message', ...)`, applies them to every file in the scanned tree with no owner allowlist, and misses `chrome.runtime.connect`, `chrome.runtime.onConnect`, `chrome.tabs.sendMessage`, and `port.postMessage`. The story that introduces the actual cross-context transport must add a permitted-owner escape (e.g. `infrastructure/chrome`) and widen the pattern set, or the gate will block the only module allowed to own raw messaging. Deferred because story 1.2 ships no transport.
+
+## Deferred from: code review of story 1.2 (2026-08-07)
+
+- **`release/phase_0_capability_result.json` read with bare `JSON.parse(await readFile(...))`, no named error codes** — `tools/verification/run_release.mjs:133-135` reads the capability result without the `EXEMPTION_FILE_MISSING`/`EXEMPTION_FILE_NOT_JSON` wrapping its sibling `enforceBootstrapExemption` applies to `bootstrap_exemption.json`; a missing or malformed capability file throws an opaque `ENOENT`/`SyntaxError` rather than a named contract code. Pre-existing from Story 1.1, surfaced during the round-4 review of story 1.2.

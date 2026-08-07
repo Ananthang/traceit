@@ -53,6 +53,24 @@ const browserGlobals = [
   ['indexedDB', /\bindexedDB\s*\./u],
 ];
 
+// The member-access patterns above only catch VALUE use. A browser-free layer
+// can just as easily depend on a browser TYPE (`MessageEvent`, `Window`,
+// `chrome.runtime.MessageSender`) in a bare annotation, which never produces a
+// following dot. AD-2 requires the protocol to stay browser-neutral, so the
+// ambient type names are rejected too.
+const browserTypeNames = [
+  'MessageEvent',
+  'MessageSender',
+  'MessagePort',
+  'Window',
+  'Document',
+  'HTMLElement',
+  'Navigator',
+  'IDBDatabase',
+  'IDBFactory',
+  'ServiceWorkerGlobalScope',
+];
+
 async function collectFiles(directory) {
   let entries;
   try {
@@ -75,6 +93,17 @@ async function collectFiles(directory) {
   );
   return nested.flat();
 }
+
+// The protocol contract is the only public surface of the protocol layer. Its
+// subordinate implementation modules (envelopes/commands/events/validation) are
+// private: every cross-context producer/handler must reach them through
+// `protocol/contract`, never directly.
+const PROTOCOL_SUBORDINATES = new Set([
+  'protocol/envelopes',
+  'protocol/commands',
+  'protocol/events',
+  'protocol/validation',
+]);
 
 function segments(path) {
   return relative(sourceRoot, path).split(sep);
@@ -154,7 +183,10 @@ function stripCommentsAndStrings(source) {
 
 function inspectForbiddenCode(file, source) {
   const executable = stripCommentsAndStrings(source);
-  const checks = [
+  // FORBIDDEN_CODE checks run on comment/string-stripped text so prose and
+  // literals cannot trip them. RAW_MESSAGING checks run on the raw source
+  // because they must read string-literal channel names (e.g. 'message').
+  const forbiddenChecks = [
     [/(?<![\w$])any(?![\w$])/gu, 'the any type'],
     [/\beval\s*\(/gu, 'eval'],
     [/\b(?:new\s+)?Function\s*\(/gu, 'Function construction'],
@@ -164,10 +196,29 @@ function inspectForbiddenCode(file, source) {
     [/catch\s*(?:\([^)]*\))?\s*\{\s*\}/gu, 'swallowed error'],
     [/\bas\s+(?!const\b)[A-Za-z_$]/gu, 'unchecked type assertion'],
   ];
-  for (const [pattern, description] of checks) {
+  for (const [pattern, description] of forbiddenChecks) {
     for (const match of executable.matchAll(pattern)) {
       addFinding(
         'FORBIDDEN_CODE',
+        file,
+        description,
+        lineOf(source, match.index),
+      );
+    }
+  }
+  // RAW_MESSAGING guardrails (AD-2 no protocol bypass): cross-context traffic
+  // must be built/parsed through the public contract, so raw chrome message
+  // ports and window message listeners are rejected in any production tree.
+  const rawMessagingChecks = [
+    [/\bchrome\.runtime\.onMessage\b/gu, 'raw chrome.runtime.onMessage'],
+    [/\bchrome\.runtime\.sendMessage\b/gu, 'raw chrome.runtime.sendMessage'],
+    [/\bwindow\.postMessage\b/gu, 'raw window.postMessage'],
+    [/addEventListener\s*\(\s*(['"])message\1/gu, 'raw message listener'],
+  ];
+  for (const [pattern, description] of rawMessagingChecks) {
+    for (const match of source.matchAll(pattern)) {
+      addFinding(
+        'RAW_MESSAGING',
         file,
         description,
         lineOf(source, match.index),
@@ -187,6 +238,51 @@ function inspectGlobals(file, source) {
         'LAYER_GLOBAL_BOUNDARY',
         file,
         `${layer} references the ${name} global`,
+        lineOf(source, match.index),
+      );
+    }
+  }
+  for (const name of browserTypeNames) {
+    const match = new RegExp(`\\b${name}\\b`, 'u').exec(executable);
+    if (match !== null) {
+      addFinding(
+        'LAYER_GLOBAL_BOUNDARY',
+        file,
+        `${layer} references the ${name} browser type`,
+        lineOf(source, match.index),
+      );
+    }
+  }
+}
+
+// AD-2 no protocol bypass: `src/protocol` is the single owner of the versioned
+// envelope and the command/event catalogs. Any other layer that declares its
+// own envelope type, redeclares a catalog constant, or hand-builds a wire
+// envelope literal is a competing protocol and is rejected.
+const competingEnvelopeChecks = [
+  [
+    /\b(?:const|let|var|type|interface|class|enum)\s+[A-Za-z0-9_$]*Envelope[A-Za-z0-9_$]*\s*[=:{<]/gu,
+    'declares a competing envelope definition',
+  ],
+  [
+    /\b(?:COMMAND_DISCRIMINANTS|EVENT_DISCRIMINANTS|MESSAGE_KINDS|PROTOCOL_VERSION|RESULT_CODES)\s*=/gu,
+    'redeclares a protocol catalog constant',
+  ],
+  [
+    /(['"]?)(?:protocol_version|message_type)\1\s*:/gu,
+    'hand-builds a raw protocol envelope literal',
+  ],
+];
+
+function inspectCompetingProtocol(file, source) {
+  if (segments(file)[0] === 'protocol') return;
+  const executable = stripCommentsAndStrings(source);
+  for (const [pattern, description] of competingEnvelopeChecks) {
+    for (const match of executable.matchAll(pattern)) {
+      addFinding(
+        'COMPETING_ENVELOPE',
+        file,
+        description,
         lineOf(source, match.index),
       );
     }
@@ -219,6 +315,22 @@ function inspectBareImport(importer, specifier, line) {
   }
 }
 
+// The chrome.storage.local adapter is a preferences/notices seam ONLY; it must
+// never reach IndexedDB schema, migration, or lifecycle authority. Those live
+// in the indexeddb/migrations owners, so importing them from chrome_storage is
+// an authority boundary violation (AC 7).
+const CHROME_STORAGE_ROOT = 'infrastructure/persistence/chrome_storage';
+// The entire IndexedDB and migrations ownership directories are schema/lifecycle
+// authority; the chrome_storage preference adapter must never import from them.
+const CHROME_STORAGE_FORBIDDEN_AUTHORITY = new Set([
+  'infrastructure/persistence/indexeddb',
+  'infrastructure/persistence/migrations',
+]);
+
+function segmentPath(parts, depth) {
+  return parts.slice(0, depth).join('/');
+}
+
 function inspectLayer(importer, dependency, line) {
   if (!isInsideRoot(dependency)) {
     addFinding(
@@ -247,6 +359,57 @@ function inspectLayer(importer, dependency, line) {
       'USE_CASE_BOUNDARY',
       importer,
       `imports ${dependencyLayer}`,
+      line,
+    );
+  }
+  // The protocol core stays browser- and framework-independent: it may only
+  // reach other protocol modules, never app/ui/infrastructure/domain.
+  if (importerLayer === 'protocol' && dependencyLayer !== 'protocol') {
+    addFinding(
+      'PROTOCOL_BOUNDARY',
+      importer,
+      `imports ${dependencyLayer}`,
+      line,
+    );
+  }
+  // Protocol subordinates are private; only protocol-layer files may import
+  // them, routing external callers through `protocol/contract`. The second
+  // segment is stripped of its extension before matching: `dependencyParts`
+  // comes from a resolved file path, so a directory-shaped subordinate
+  // (`protocol/envelopes/envelope.ts`) has a bare `envelopes` segment already,
+  // but a hypothetical flat one (`protocol/envelopes.ts`) would carry the
+  // extension on that same segment and silently miss the Set otherwise.
+  const dependencySecondSegment = (dependencyParts[1] ?? '').replace(
+    /\.[^./]+$/u,
+    '',
+  );
+  if (
+    PROTOCOL_SUBORDINATES.has(
+      `${dependencyParts[0] ?? ''}/${dependencySecondSegment}`,
+    )
+  ) {
+    if (dependencyParts[0] === undefined) return;
+    if (importerLayer !== 'protocol') {
+      addFinding(
+        'PROTOCOL_INTERNAL_BOUNDARY',
+        importer,
+        `imports protocol/${dependencySecondSegment || 'unknown'} subordinate`,
+        line,
+      );
+    }
+  }
+  // Preference adapter authority: chrome_storage must not import IndexedDB
+  // schema, database, or migration authority (AC 7, AD-3/AD-11).
+  const importerAuthority = segmentPath(importerParts, 3);
+  const dependencyAuthority = segmentPath(dependencyParts, 3);
+  if (
+    importerAuthority === CHROME_STORAGE_ROOT &&
+    CHROME_STORAGE_FORBIDDEN_AUTHORITY.has(dependencyAuthority)
+  ) {
+    addFinding(
+      'CHROME_STORAGE_AUTHORITY_BOUNDARY',
+      importer,
+      `imports ${dependencyAuthority}`,
       line,
     );
   }
@@ -323,6 +486,7 @@ for (const file of files) {
   contents.set(file, source);
   inspectForbiddenCode(file, source);
   inspectGlobals(file, source);
+  inspectCompetingProtocol(file, source);
   const dependencies = [];
   const importPattern = /(?:from\s+|import\s*(?:\(\s*)?)(['"])([^'"]+)\1/gu;
   for (const match of source.matchAll(importPattern)) {

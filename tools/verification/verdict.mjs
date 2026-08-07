@@ -33,6 +33,29 @@ export async function hashFile(path) {
   return hashBytes(await readFile(path));
 }
 
+/** Load every evidence object named by a verdict with its current file hash. */
+export async function loadEvidenceByPath(verdict) {
+  const map = new Map();
+  for (const path of Object.keys(verdict.evidence_hashes)) {
+    let actualHash;
+    try {
+      actualHash = await hashFile(path);
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        throw new Error(`VERDICT_EVIDENCE_STALE:${path}: file is missing`);
+      }
+      throw error;
+    }
+    const evidence = JSON.parse(await readFile(path, 'utf8'));
+    map.set(path, {
+      hash: actualHash,
+      runId: evidence.run_id,
+      status: evidence.status,
+    });
+  }
+  return map;
+}
+
 /**
  * Digest a file set independently of the working directory. Paths are
  * normalized to repository-relative form *before* sorting so the ordering
@@ -74,6 +97,31 @@ async function collectAllFiles(directory) {
   return files.flat();
 }
 
+// Generated run artifacts under `release/` that must never bind into the
+// checkout digest: they are produced BY a verification run, so hashing them
+// into that same run's source-tree digest would be circular, and they are
+// gitignored (never a committed input) besides.
+const releaseGeneratedNames = new Set(['evidence', 'package_inventory.json']);
+const releaseGeneratedPattern = /^verification_verdict\.json(?:\..*\.tmp)?$/u;
+
+/**
+ * Every committed file directly under `release/` (schemas, capability
+ * results) is a checkout binding input by construction — walking the
+ * directory means a newly added schema is picked up automatically instead of
+ * requiring a hand-maintained list here to keep up.
+ */
+async function collectReleaseCheckoutFiles() {
+  const entries = await readdir('release', {withFileTypes: true});
+  const files = [];
+  for (const entry of entries) {
+    if (releaseGeneratedNames.has(entry.name)) continue;
+    if (releaseGeneratedPattern.test(entry.name)) continue;
+    if (entry.isDirectory()) continue;
+    files.push(`release/${entry.name}`);
+  }
+  return files;
+}
+
 export async function collectCheckoutBindingFiles() {
   const directoryFiles = await Promise.all(
     ['assets', 'ci', 'public', 'src', 'tests', 'tools'].map((directory) =>
@@ -82,12 +130,11 @@ export async function collectCheckoutBindingFiles() {
   );
   return [
     ...directoryFiles.flat(),
+    ...(await collectReleaseCheckoutFiles()),
     'LICENSE',
     'THIRD_PARTY_NOTICES',
     'eslint.config.mjs',
     'playwright.config.ts',
-    'release/phase_0_capability_result.json',
-    'release/verification_verdict.schema.json',
     'vite.extension.config.ts',
     'vite.viewer.config.ts',
     'vitest.config.ts',
@@ -110,13 +157,18 @@ const isoTimestamp =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
 /**
- * Minimal JSON Schema evaluator covering the constructs the verdict schema
- * actually uses. The schema file is the single definition of verdict shape;
- * nothing here restates it.
+ * Minimal JSON Schema evaluator covering the constructs the verdict and
+ * compatibility schemas use. The schema files are the single definition of
+ * shape; nothing here restates them. Any check added here MUST be expressible
+ * in JSON Schema (AC 13) — no transforms or custom value checks.
  */
 function checkSchema(value, schema, path, errors) {
   if (schema.const !== undefined && value !== schema.const) {
     errors.push(`${path}: expected ${JSON.stringify(schema.const)}`);
+    return;
+  }
+  if (schema.enum !== undefined && !schema.enum.includes(value)) {
+    errors.push(`${path}: expected one of ${JSON.stringify(schema.enum)}`);
     return;
   }
   if (schema.type === 'object') {
@@ -160,6 +212,9 @@ function checkSchema(value, schema, path, errors) {
     if (schema.minItems !== undefined && value.length < schema.minItems) {
       errors.push(`${path}: fewer than ${schema.minItems} items`);
     }
+    if (schema.uniqueItems === true && new Set(value).size !== value.length) {
+      errors.push(`${path}: items must be unique`);
+    }
     value.forEach((entry, index) => {
       if (schema.items !== undefined) {
         checkSchema(entry, schema.items, `${path}[${index}]`, errors);
@@ -178,11 +233,41 @@ function checkSchema(value, schema, path, errors) {
     if (schema.format === 'date-time' && !isoTimestamp.test(value)) {
       errors.push(`${path}: not an ISO date-time`);
     }
+    if (
+      schema.pattern !== undefined &&
+      !new RegExp(schema.pattern, 'u').test(value)
+    ) {
+      errors.push(`${path}: does not match pattern ${schema.pattern}`);
+    }
+    return;
+  }
+  if (schema.type === 'integer') {
+    if (!Number.isInteger(value)) {
+      errors.push(`${path}: expected integer`);
+      return;
+    }
+    if (schema.minimum !== undefined && value < schema.minimum) {
+      errors.push(`${path}: less than ${schema.minimum}`);
+    }
+    if (schema.maximum !== undefined && value > schema.maximum) {
+      errors.push(`${path}: greater than ${schema.maximum}`);
+    }
     return;
   }
   if (schema.type === 'boolean' && typeof value !== 'boolean') {
     errors.push(`${path}: expected boolean`);
   }
+}
+
+/**
+ * Evaluate a value against a JSON Schema and return the list of human-readable
+ * errors (empty when valid). Shared by the verdict and compatibility-manifest
+ * validators so shape authority stays in the schema files, not in custom code.
+ */
+export function evaluateJsonSchema(value, schema) {
+  const errors = [];
+  checkSchema(value, schema, 'root', errors);
+  return errors;
 }
 
 export async function loadVerdictSchema() {
@@ -198,23 +283,40 @@ export async function loadVerdictSchema() {
  */
 export async function validateVerdictShape(value) {
   const schema = await loadVerdictSchema();
-  const errors = [];
-  checkSchema(value, schema, 'verdict', errors);
+  const errors = evaluateJsonSchema(value, schema);
   if (errors.length > 0) {
     throw new Error(`VERDICT_SCHEMA_INVALID:${errors.join('; ')}`);
   }
 
+  const manifestGateIds = new Set(blockingGates.map(({id}) => id));
+  const gateIds = value.gates.map((gate) => gate.id);
+  if (new Set(gateIds).size !== gateIds.length) {
+    const seen = new Set();
+    const dupes = gateIds.filter((id) => seen.has(id) || !seen.add(id));
+    throw new Error(`VERDICT_DUPLICATE_GATE:${dupes.join(',')}`);
+  }
+  const extraGates = gateIds.filter((id) => !manifestGateIds.has(id));
+  if (extraGates.length > 0) {
+    throw new Error(`VERDICT_UNKNOWN_GATE:${extraGates.join(',')}`);
+  }
   const passedGates = new Set(
     value.gates.filter((gate) => gate.status === 'passed').map(({id}) => id),
   );
-  const missingGates = blockingGates
-    .map(({id}) => id)
-    .filter((id) => !passedGates.has(id));
+  const missingGates = [...manifestGateIds].filter(
+    (id) => !passedGates.has(id),
+  );
   if (missingGates.length > 0) {
     throw new Error(`VERDICT_PARTIAL:gates:${missingGates.join(',')}`);
   }
 
+  const requiredEvidenceSet = new Set(requiredEvidenceOutputs);
   const recordedEvidence = new Set(Object.keys(value.evidence_hashes));
+  const extraEvidence = [...recordedEvidence].filter(
+    (path) => !requiredEvidenceSet.has(path),
+  );
+  if (extraEvidence.length > 0) {
+    throw new Error(`VERDICT_UNKNOWN_EVIDENCE:${extraEvidence.join(',')}`);
+  }
   const missingEvidence = requiredEvidenceOutputs.filter(
     (path) => !recordedEvidence.has(path),
   );
@@ -226,6 +328,42 @@ export async function validateVerdictShape(value) {
     throw new Error('VERDICT_MERGE_NOT_AUTHORIZED');
   }
   return true;
+}
+
+/**
+ * Assert every current-checkout binding recorded in the verdict matches the
+ * live checkout/manifest/lockfile/toolchain. Keeping this pure decision beside
+ * the verdict validator lets tests exercise stale-binding refusal without
+ * executing the command-line verifier.
+ */
+export function assertVerdictBindingsCurrent(verdict, expectedBindings) {
+  for (const [key, expected] of Object.entries(expectedBindings)) {
+    if (verdict[key] !== expected) {
+      throw new Error(`VERDICT_STALE:${key}`);
+    }
+  }
+}
+
+/**
+ * Assert every recorded evidence object belongs to this verdict's run, still
+ * reports a pass, and matches the hash captured by the verdict.
+ */
+export function assertEvidenceCurrent(verdict, evidenceByPath) {
+  for (const [path, expectedHash] of Object.entries(verdict.evidence_hashes)) {
+    const entry = evidenceByPath.get(path);
+    if (entry === undefined) {
+      throw new Error(`VERDICT_EVIDENCE_STALE:${path}: file is missing`);
+    }
+    if (entry.hash !== expectedHash) {
+      throw new Error(`VERDICT_EVIDENCE_STALE:${path}`);
+    }
+    if (entry.runId !== verdict.run_id) {
+      throw new Error(`VERDICT_EVIDENCE_RUN_MISMATCH:${path}`);
+    }
+    if (entry.status !== 'passed') {
+      throw new Error(`VERDICT_EVIDENCE_PARTIAL:${path}`);
+    }
+  }
 }
 
 export function isCurrentRun(verdict, expectedRunId) {

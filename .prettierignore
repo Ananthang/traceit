@@ -2,6 +2,7 @@
 .agents/
 .claude/
 .codex/
+.opencode/
 .github/
 _bmad/
 _bmad-output/

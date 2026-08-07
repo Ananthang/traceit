@@ -1,20 +1,36 @@
 import {randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {access, mkdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
+import {
+  access,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 
-import {blockingGates, externalScannersAuthoritative} from './manifest.ts';
+import {
+  blockingGates,
+  externalScannersAuthoritative,
+  requiredEvidenceOutputs,
+  validateVerificationManifest,
+} from './manifest.ts';
 import {enforceBootstrapExemption} from './exemption.mjs';
 import {
+  assertEvidenceCurrent,
   collectCheckoutBindingFiles,
   digestFiles,
   hashBytes,
   hashFile,
   isCurrentRun,
+  loadEvidenceByPath,
   useRepositoryRoot,
   validateVerdictShape,
 } from './verdict.mjs';
 
 useRepositoryRoot();
+validateVerificationManifest();
 
 const evidenceDirectory = 'release/evidence';
 const verdictPath = 'release/verification_verdict.json';
@@ -33,6 +49,10 @@ await enforceBootstrapExemption();
 await rm(evidenceDirectory, {recursive: true, force: true});
 await rm(verdictPath, {force: true});
 await rm(temporaryVerdictPath, {force: true});
+// A stale coverage/lcov.info from a prior run must never be the input the
+// source-accounting gate reasons about; the unit gate always regenerates it,
+// but deleting it upfront makes that a guarantee instead of an assumption.
+await rm('coverage', {recursive: true, force: true});
 await mkdir(evidenceDirectory, {recursive: true});
 
 const gateResults = [];
@@ -84,9 +104,27 @@ for (const gate of blockingGates) {
   gateResults.push({id: gate.id, status: 'passed'});
 }
 
+// Every file this run wrote into evidenceDirectory is accounted for above; a
+// stray file (a crashed gate's half-written output, a leftover from a
+// differently-configured tool) would otherwise ride along into the verdict's
+// digest unexplained.
+const expectedEvidenceNames = new Set(
+  blockingGates.map((gate) => `${gate.id}.json`),
+);
+const actualEvidenceNames = await readdir(evidenceDirectory);
+const rogueEvidenceNames = actualEvidenceNames.filter(
+  (name) => !expectedEvidenceNames.has(name),
+);
+if (rogueEvidenceNames.length > 0) {
+  throw new Error(`ROGUE_EVIDENCE_FILE:${rogueEvidenceNames.join(',')}`);
+}
+
 const gitResult = spawnSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'});
 if (gitResult.status !== 0) throw new Error('SOURCE_COMMIT_UNAVAILABLE');
-for (const supplementalEvidencePath of ['release/package_inventory.json']) {
+
+for (const supplementalEvidencePath of requiredEvidenceOutputs.filter(
+  (path) => evidenceHashes[path] === undefined,
+)) {
   await access(supplementalEvidencePath);
   evidenceHashes[supplementalEvidencePath] = await hashFile(
     supplementalEvidencePath,
@@ -122,6 +160,7 @@ const verdict = {
     !externalScannersAuthoritative,
 };
 await validateVerdictShape(verdict);
+assertEvidenceCurrent(verdict, await loadEvidenceByPath(verdict));
 if (!isCurrentRun(verdict, runId)) throw new Error('VERDICT_STALE_RUN');
 await writeFile(temporaryVerdictPath, `${JSON.stringify(verdict, null, 2)}\n`);
 await rename(temporaryVerdictPath, verdictPath);

@@ -1,7 +1,14 @@
 import {spawnSync} from 'node:child_process';
 
 const viteCli = 'node_modules/vite/bin/vite.js';
-const configs = ['vite.extension.config.ts', 'vite.viewer.config.ts'];
+// test-harness is a non-shipping bundle for the Playwright browser-lifecycle
+// suite (AC 9); it builds into dist/test-harness/, outside the dist/extension
+// and dist/viewer roots package_scan.mjs inspects, so it never ships.
+const configs = [
+  'vite.extension.config.ts',
+  'vite.viewer.config.ts',
+  'vite.test-harness.config.ts',
+];
 
 for (const config of configs) {
   const result = spawnSync(

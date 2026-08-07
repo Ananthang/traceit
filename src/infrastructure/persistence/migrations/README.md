@@ -1,1 +1,0 @@
-# Persistence migration seed

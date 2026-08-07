@@ -8,6 +8,7 @@ export default [
       '.agents/**',
       '.claude/**',
       '.codex/**',
+      '.opencode/**',
       '_bmad/**',
       '_bmad-output/**',
       'coverage/**',

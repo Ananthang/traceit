@@ -4,5 +4,10 @@
   "status": "expired",
   "active_exemptions": [],
   "expired_by": "src/**",
-  "reason": "Production bootstrap sources now exist and have complete 100% coverage evidence."
+  "reason": "Production bootstrap sources now exist and have complete 100% coverage evidence.",
+  "self_verification_backfill": {
+    "status": "complete",
+    "gate_id": "bootstrap-contracts",
+    "evidence_path": "release/evidence/bootstrap-contracts.json"
+  }
 }

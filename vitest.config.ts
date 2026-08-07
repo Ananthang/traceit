@@ -9,7 +9,7 @@ const includeByProject: Record<string, string[]> = {
   unit: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx'],
   'protocol-contracts': ['tests/contracts/**/*.test.ts'],
   indexeddb: ['tests/repository/**/*.test.ts'],
-  'browser-lifecycle': ['tests/browser/**/*.test.ts'],
+  'browser-runtime': ['tests/browser/**/*.test.ts'],
   'fixture-build': ['tests/builders/**/*.test.ts'],
 };
 
