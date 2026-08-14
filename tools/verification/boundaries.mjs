@@ -23,19 +23,37 @@ const allowedBareImports = new Map([
   ['protocol', new Set(['zod'])],
   ['policy', new Set()],
   ['infrastructure', new Set(['dexie', 'zod'])],
-  ['ui', new Set(['react', 'react-dom', 'lucide-react', 'zustand'])],
+  ['ui', new Set(['react', 'react-dom', 'zustand'])],
   [
     'app',
-    new Set([
-      'react',
-      'react-dom',
-      'react-dom/client',
-      'lucide-react',
-      'zustand',
-      'zod',
-    ]),
+    new Set(['react', 'react-dom', 'react-dom/client', 'zustand', 'zod']),
   ],
 ]);
+
+// AD-18: the shadcn/Radix primitive infrastructure (Radix primitives, the
+// `cva`/`clsx`/`tailwind-merge` utility trio, and `cmdk` for Command) is
+// consumed ONLY inside `src/ui/primitives/`. Composites and product surfaces
+// reach this behavior through the owned primitives or stronger native controls,
+// never by importing Radix directly.
+const PRIMITIVE_DIR = 'ui/primitives';
+const primitiveInfrastructurePackages = new Set([
+  'class-variance-authority',
+  'clsx',
+  'tailwind-merge',
+  'cmdk',
+  'radix-ui',
+]);
+const isPrimitiveInfrastructurePackage = (specifier) => {
+  if (specifier.startsWith('@radix-ui/')) return true;
+  return primitiveInfrastructurePackages.has(specifier);
+};
+
+// AD-18: Lucide React is the sole general UI icon family and enters the product
+// ONLY through `src/ui/icons/`. Decorative icons are accessibility-hidden there
+// and control icons inherit the control's accessible name; no other layer imports
+// `lucide-react` directly.
+const ICON_DIR = 'ui/icons';
+const ICON_PACKAGE = 'lucide-react';
 
 // Layers that must never touch a browser or extension global.
 const browserFreeLayers = new Set([
@@ -132,8 +150,18 @@ function lineOf(source, index) {
  * Replace comment and string-literal bodies with spaces so the forbidden-code
  * patterns below only ever see executable text. Offsets are preserved, which
  * keeps reported line numbers accurate.
+ *
+ * With `blankModuleDeclarations`, also blanks import/export declarations
+ * (offset-preserving): `import { X as Y } from "..."` and
+ * `export { X as Y }` contain `as` in a rename context, not a type assertion,
+ * so leaving them would false-positive the `unchecked type assertion` check.
+ * Callers that need to READ import specifiers must leave this off, because the
+ * blanking removes the quotes the specifier scan keys on.
  */
-function stripCommentsAndStrings(source) {
+function stripCommentsAndStrings(
+  source,
+  {blankModuleDeclarations = true} = {},
+) {
   const out = source.split('');
   let index = 0;
   const blank = (from, to) => {
@@ -177,6 +205,36 @@ function stripCommentsAndStrings(source) {
       continue;
     }
     index += 1;
+  }
+  if (!blankModuleDeclarations) return out.join('');
+
+  // Blank module declarations so their `as` renames are not read as type
+  // assertions. Each pattern terminates on a token that belongs to the
+  // declaration itself — the closing quote of the specifier, or the closing
+  // brace of the clause — never on a semicolon. Terminating on `;` meant a
+  // declaration written without one (ASI style) blanked every statement up to
+  // the next semicolon anywhere in the file, silently erasing real code from
+  // every check that runs on this output. String bodies are already blanked
+  // above, so `[^'"]*` cannot run past the specifier.
+  const strippedText = out.join('');
+  const declarationPatterns = [
+    // import ... from '...'   (single- or multi-line, semicolon optional)
+    /\bimport\b[\s\S]*?\bfrom\s*(['"])[^'"]*\1/gu,
+    // export ... from '...'
+    /\bexport\b[\s\S]*?\bfrom\s*(['"])[^'"]*\1/gu,
+    // import '...'  (side-effect only, no clause)
+    /\bimport\s*(['"])[^'"]*\1/gu,
+    // export { X as Y }  (re-export with no `from` clause)
+    /\bexport\s*\{[^}]*\}/gu,
+    // import type { X as Y } — clause with no specifier is not valid on its
+    // own, but `export type { X as Y }` is.
+    /\bexport\s+type\s*\{[^}]*\}/gu,
+  ];
+  for (const pattern of declarationPatterns) {
+    for (const match of strippedText.matchAll(pattern)) {
+      const start = match.index ?? 0;
+      blank(start, start + (match[0] ?? '').length);
+    }
   }
   return out.join('');
 }
@@ -289,9 +347,73 @@ function inspectCompetingProtocol(file, source) {
   }
 }
 
+function allowedBareFor(importer) {
+  const layer = segments(importer)[0];
+  const base = allowedBareImports.get(layer);
+  if (base === undefined) return undefined;
+  const allowed = new Set(base);
+  const second = segments(importer)[1] ?? '';
+  // Sub-directory ownership rules (AD-18) refine the top-level allowlist.
+  if (layer === 'ui') {
+    if (second === 'primitives') {
+      for (const specifier of primitiveInfrastructurePackages)
+        allowed.add(specifier);
+      // Every @radix-ui/* package is permitted here and only here; the bare
+      // import check below resolves scoped package names before matching.
+      allowed.add('@radix-ui');
+    } else if (second === 'icons') {
+      allowed.add(ICON_PACKAGE);
+    }
+  }
+  return allowed;
+}
+
 function inspectBareImport(importer, specifier, line) {
   const layer = segments(importer)[0];
-  const allowed = allowedBareImports.get(layer);
+  const allowed = allowedBareFor(importer);
+  const packageName = specifier.startsWith('@')
+    ? specifier.split('/').slice(0, 2).join('/')
+    : specifier.split('/')[0];
+
+  // AD-18 primitive infrastructure and the Lucide catalog are directory-scoped:
+  // always reject them outside their owning directory, even though the bare
+  // package name might otherwise be permitted at the layer level.
+  //
+  // These run BEFORE the `allowed === undefined` bail-out below. Behind it,
+  // any file under a top-level directory missing from `allowedBareImports`
+  // (say `src/shared/`) escaped both rules entirely, so the single sentence
+  // AD-18 rests on — that Radix, cva, clsx, tailwind-merge, cmdk, and
+  // lucide-react enter the product through exactly two directories — was
+  // enforced only for directories that happened to be listed.
+  //
+  // Matching is on the resolved package name, not the raw specifier, so a
+  // deep import (`clsx/lite`, `cmdk/dist/x`) cannot sidestep the directory
+  // rule and get reported under a different, misleading code.
+  if (isPrimitiveInfrastructurePackage(packageName)) {
+    const second = segments(importer)[1] ?? '';
+    if (layer !== 'ui' || second !== 'primitives') {
+      addFinding(
+        'PRIMITIVE_INFRA_BOUNDARY',
+        importer,
+        `imports ${specifier} outside ${PRIMITIVE_DIR}`,
+        line,
+      );
+      return;
+    }
+  }
+  if (packageName === ICON_PACKAGE) {
+    const second = segments(importer)[1] ?? '';
+    if (layer !== 'ui' || second !== 'icons') {
+      addFinding(
+        'ICON_CATALOG_BOUNDARY',
+        importer,
+        `imports ${specifier} outside ${ICON_DIR}`,
+        line,
+      );
+      return;
+    }
+  }
+
   if (allowed === undefined) return;
   if (specifier.startsWith('node:')) {
     addFinding(
@@ -302,10 +424,17 @@ function inspectBareImport(importer, specifier, line) {
     );
     return;
   }
-  const packageName = specifier.startsWith('@')
-    ? specifier.split('/').slice(0, 2).join('/')
-    : specifier.split('/')[0];
-  if (!allowed.has(specifier) && !allowed.has(packageName)) {
+
+  // @radix-ui/* scoped packages are permitted only inside ui/primitives; the
+  // generic allowlist adds the bare scope so any number of radix packages pass.
+  const isRadixPackage =
+    specifier.startsWith('@radix-ui/') && packageName.startsWith('@radix-ui');
+  const permitted = isRadixPackage
+    ? allowed.has('@radix-ui') ||
+      allowed.has(specifier) ||
+      allowed.has(packageName)
+    : allowed.has(specifier) || allowed.has(packageName);
+  if (!permitted) {
     addFinding(
       'LAYER_IMPORT_BOUNDARY',
       importer,
@@ -438,9 +567,38 @@ function inspectLayer(importer, dependency, line) {
   }
 }
 
+/*
+ * The build configs and tsconfig map `@/*` onto `src/*` (and `@/lib/utils`
+ * onto the owned `cn` seam) so unmodified shadcn CLI output resolves. The gate
+ * has to understand the same mapping: without it, `@/lib/utils` is read as a
+ * bare package named `@/lib` and reported as a layer violation, while every
+ * `@/`-aliased edge stays out of the dependency graph entirely — silently
+ * shrinking the transitive walk that the Viewer-isolation check depends on.
+ */
+const ALIAS_PREFIX = '@/';
+const ALIAS_EXACT = new Map([['@/lib/utils', 'ui/primitives/cn.ts']]);
+
+function isAliasSpecifier(specifier) {
+  return specifier.startsWith(ALIAS_PREFIX);
+}
+
+function aliasToRootRelative(specifier) {
+  const exact = ALIAS_EXACT.get(specifier);
+  return exact ?? specifier.slice(ALIAS_PREFIX.length);
+}
+
 async function resolveImport(importer, specifier) {
+  if (isAliasSpecifier(specifier)) {
+    return resolveCandidate(
+      resolve(sourceRoot, aliasToRootRelative(specifier)),
+    );
+  }
   if (!specifier.startsWith('.')) return undefined;
   const candidate = resolve(dirname(importer), specifier);
+  return resolveCandidate(candidate);
+}
+
+async function resolveCandidate(candidate) {
   for (const suffix of ['', '.ts', '.tsx', '/index.ts', '/index.tsx']) {
     const path = `${candidate}${suffix}`;
     try {
@@ -488,15 +646,35 @@ for (const file of files) {
   inspectGlobals(file, source);
   inspectCompetingProtocol(file, source);
   const dependencies = [];
-  const importPattern = /(?:from\s+|import\s*(?:\(\s*)?)(['"])([^'"]+)\1/gu;
-  for (const match of source.matchAll(importPattern)) {
-    const specifier = match[2] ?? '';
+  // Scan for specifiers against a comment/string-masked copy rather than the
+  // raw source. `stripCommentsAndStrings` preserves offsets and the quote
+  // characters while blanking what is between them, so a commented-out import
+  // no longer registers as a real one, and a string literal that merely
+  // contains the word `from` can no longer masquerade as an import. Module
+  // declarations are left intact here because their quotes are what this
+  // pattern keys on; the specifier text itself is read back out of `source` at
+  // the same offsets. `require(...)` is included so a CommonJS import cannot
+  // bypass the directory-scoped rules.
+  const masked = stripCommentsAndStrings(source, {
+    blankModuleDeclarations: false,
+  });
+  const importPattern =
+    /(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)(['"])([^'"]*)\1/gu;
+  for (const match of masked.matchAll(importPattern)) {
+    const quote = match[1] ?? "'";
+    const openIndex = (match.index ?? 0) + match[0].indexOf(quote);
+    const closeIndex = source.indexOf(quote, openIndex + 1);
+    const specifier =
+      closeIndex === -1 ? '' : source.slice(openIndex + 1, closeIndex);
+    if (specifier === '') continue;
     const line = lineOf(source, match.index);
     if (/^https?:\/\//u.test(specifier)) {
       addFinding('REMOTE_IMPORT', file, specifier, line);
       continue;
     }
-    if (!specifier.startsWith('.')) {
+    // An aliased specifier is an internal path, not a package, so it is
+    // resolved and layer-checked like a relative import.
+    if (!specifier.startsWith('.') && !isAliasSpecifier(specifier)) {
       inspectBareImport(file, specifier, line);
       continue;
     }

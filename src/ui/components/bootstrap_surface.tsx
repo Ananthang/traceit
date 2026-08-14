@@ -1,6 +1,7 @@
-import {CircleCheckIcon} from 'lucide-react';
 import {createElement} from 'react';
 import {createRoot} from 'react-dom/client';
+
+import {CircleCheckIcon} from '../icons';
 
 interface BootstrapSurfaceProperties {
   readonly surfaceName: string;

@@ -1,1 +1,0 @@
-# Source-owned primitive seed

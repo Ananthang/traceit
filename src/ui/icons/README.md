@@ -1,1 +1,0 @@
-# Lucide icon catalog seed

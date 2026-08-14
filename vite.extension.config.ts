@@ -7,6 +7,14 @@ import {defineConfig} from 'vite';
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      // shadcn CLI emits `@/lib/utils` imports; resolve them to the owned
+      // primitives-internal `cn` so clsx/tailwind-merge stay confined there.
+      '@/lib/utils': resolve('src/ui/primitives/cn.ts'),
+      '@': resolve('src'),
+    },
+  },
   build: {
     outDir: 'dist/extension',
     emptyOutDir: true,

@@ -9,6 +9,12 @@ export default defineConfig({
   base: './',
   publicDir: false,
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      '@/lib/utils': resolve('src/ui/primitives/cn.ts'),
+      '@': resolve('src'),
+    },
+  },
   build: {
     outDir: resolve('dist/viewer'),
     emptyOutDir: true,

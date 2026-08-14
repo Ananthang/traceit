@@ -1,4 +1,5 @@
 import {defineConfig} from 'vitest/config';
+import {resolve} from 'node:path';
 
 import {
   productionSourceGlobs,
@@ -24,6 +25,12 @@ const setupByProject: Record<string, string[]> = {
 };
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      '@/lib/utils': resolve('src/ui/primitives/cn.ts'),
+      '@': resolve('src'),
+    },
+  },
   test: {
     // Project layers are derived from the verification manifest, so a layer
     // cannot be renamed in one place and silently missed in the other.

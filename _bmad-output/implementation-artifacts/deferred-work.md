@@ -19,3 +19,9 @@
 ## Deferred from: code review of story 1.2 (2026-08-07)
 
 - **`release/phase_0_capability_result.json` read with bare `JSON.parse(await readFile(...))`, no named error codes** — `tools/verification/run_release.mjs:133-135` reads the capability result without the `EXEMPTION_FILE_MISSING`/`EXEMPTION_FILE_NOT_JSON` wrapping its sibling `enforceBootstrapExemption` applies to `bootstrap_exemption.json`; a missing or malformed capability file throws an opaque `ENOENT`/`SyntaxError` rather than a named contract code. Pre-existing from Story 1.1, surfaced during the round-4 review of story 1.2.
+
+## Deferred from: code review of story 1.3 (2026-08-13)
+
+- **`AlertDialogAction`/`AlertDialogCancel` lose `twMerge` conflict resolution through Radix `Slot`** — `src/ui/primitives/alert_dialog.tsx:139-152`. `Button` computes `cn(buttonVariants({variant, size, className}))`, then Radix `Slot` concatenates `slotProps.className` and `childProps.className` with a plain join rather than `twMerge`. A caller's `className="bg-red-500"` lands as `"bg-primary … bg-red-500"` and wins by source order, not by the `cn` contract every other primitive documents; the `cn(className)` wrapper on lines 143/151 is a no-op that makes it look otherwise. Deferred: this is upstream shadcn `asChild` behavior shared by every Slot-based composite, not something story 1.3 introduced.
+
+- **`data-slot` on Radix `Portal` is silently discarded, and `dialog-close` is ambiguous** — `src/ui/primitives/dialog.tsx:20,55`, `alert_dialog.tsx:15`, `sheet.tsx:17` set `data-slot="…-portal"` on components that render `createPortal` and emit no DOM node. Separately, `DialogContent` renders a raw `DialogPrimitive.Close` with `data-slot="dialog-close"` while the exported `DialogClose` uses the same value, so `querySelector('[data-slot="dialog-close"]')` is ambiguous once both are used. Deferred: cosmetic, inherited from the shadcn generator; worth cleaning when the dialog composites land.

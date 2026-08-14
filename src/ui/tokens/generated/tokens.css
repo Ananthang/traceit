@@ -1,18 +1,322 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
+/* Supplies the enter/exit animation utilities (`animate-in`, `fade-in-0`,
+   `zoom-in-95`, `slide-in-from-*`) that the Radix-driven primitives declare.
+   These are not core Tailwind v4 utilities, so without this import every
+   enter/exit animation in the primitive set is inert markup. */
+@import 'tw-animate-css';
 
+/*
+ * Generated from the final UX spine
+ * (_bmad-output/planning-artifacts/ux-designs/ux-traceit-2026-07-29/DESIGN.md).
+ * These CSS variables are the ONLY source of color, spacing, radius, type, and
+ * component-geometry values in Tracet UIs. Raw color/spacing literals are
+ * prohibited in product source; every surface reaches the values defined here
+ * (UX-DR1, AD-18).
+ */
+
+/* Dark canvas is class-driven, not OS-driven: a Tracet surface must be able to
+   theme independently of the host OS preference. Declaring the variant here is
+   what keeps Tailwind's `dark:` utilities on the SAME switch as the `.dark`
+   token block below; without it the utilities fall back to a
+   `prefers-color-scheme` media query and the two disagree. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* --------------------------------------------------------------------------
+ * Component geometry, typography roles, and base element styles (DESIGN.md
+ * `components:` / `typography:`). Kept in an explicit :root block so the
+ * fixed surface geometry is readable and independently testable.
+ * ------------------------------------------------------------------------ */
 :root {
-  color: #16324f;
-  background: #f5f7fa;
-  font-family: 'Inter Variable', sans-serif;
+  --geometry-control-height: 36px;
+  --geometry-control-primary-height: 40px;
+  --geometry-control-icon-size: 36px;
+  --geometry-toolbar-height: 56px;
+  --geometry-table-row-height: 44px;
+  --geometry-popup-width: 360px;
+  --geometry-popup-height: 520px;
+  --geometry-hud-height: 48px;
+  --geometry-hud-width-min: 220px;
+  --geometry-hud-width-max: 360px;
+  --geometry-inspector-width: 400px;
+  --geometry-sidebar-width: 240px;
+  --geometry-sidebar-width-collapsed: 56px;
+  --geometry-divider-width: 1px;
+
+  /* Two-pixel keyboard focus treatment (DESIGN.md focus-treatment). */
+  --focus-width: 2px;
+
+  /* Bundled local fonts are the only font source; the geometry-stable fallback
+     stacks are declared here so a failed bundled load cannot change geometry. */
+  --font-ui:
+    'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    sans-serif;
+  --font-data: 'JetBrains Mono Variable', SFMono-Regular, Consolas, monospace;
+
+  /* x-height / em for each bundled face, used by `font-size-adjust` so a failed
+     bundled load scales the fallback to the SAME x-height instead of changing
+     apparent text size. The value must be the primary face's own aspect ratio:
+     a generic value (e.g. 0.5) silently rescales all text, which is the very
+     geometry shift this is meant to prevent.
+       Inter:           x-height 1118 / upm 2048 = 0.546
+       JetBrains Mono:  x-height  530 / upm 1000 = 0.530 */
+  --font-ui-aspect: 0.546;
+  --font-data-aspect: 0.53;
+
+  --type-workspace-heading-size: 24px;
+  --type-popup-heading-size: 16px;
+  --type-panel-heading-size: 14px;
+  --type-body-size: 14px;
+  --type-label-size: 14px;
+  --type-supporting-size: 12px;
+  --type-data-size: 14px;
+  --type-data-small-size: 12px;
+
+  color: var(--color-text);
+  background: var(--color-canvas);
+  font-family: var(--font-ui);
+  line-height: 1.5;
+  letter-spacing: 0;
   font-synthesis: none;
+  font-size-adjust: var(--font-ui-aspect);
+  forced-color-adjust: auto;
 }
 
+/* Body text size lives on `body`, NOT on `:root`. Setting the root font-size to
+   the 14px body role would rescale every rem-based utility (Tailwind's spacing,
+   type, and size scales are all rem), so `h-9` would render 31.5px against a
+   declared 36px control-height token. Root stays at the browser default so one
+   rem is 16px and the stock 0.25rem spacing step is exactly 4px. */
 body {
   margin: 0;
+  font-size: var(--type-body-size);
 }
 
-code {
-  font-family: 'JetBrains Mono Variable', monospace;
+/* --------------------------------------------------------------------------
+ * Semantic color tokens — light canvas (DESIGN.md `colors:`). Declared in
+ * the Tailwind theme so they generate utilities (bg-canvas, text-text, etc.)
+ * and so shadcn aliases below theme with light/dark automatically.
+ * ------------------------------------------------------------------------ */
+@theme {
+  --color-canvas: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f0f2f5;
+  --color-text: #17191d;
+  --color-text-muted: #626872;
+  --color-border: #d9dde3;
+  --color-focus: #0969da;
+  --color-recording: #c62828;
+  --color-warning: #9a6700;
+  --color-success: #1a7f37;
+  --color-danger: #b42318;
+  --color-disabled: #9aa0a6;
+
+  /* shadcn/Tailwind color namespaces mapped onto Tracet semantics.
+
+     DESIGN.md declares NO brand primary or accent hue — the palette is
+     deliberately restrained (canvas/surface/text/border plus the four semantic
+     status colors). shadcn markup nevertheless assumes `primary` is a saturated
+     fill: Slider range, Progress indicator, Switch checked, RadioGroup dot, and
+     the dominant Button all paint with it. Mapping primary onto a surface tint
+     therefore renders those states invisible against their own track, so the
+     dominant fill is the text token, which gives a high-contrast near-black
+     (near-white in dark) control and keeps the focus hue reserved for focus. */
+  --color-background: var(--color-canvas);
+  --color-foreground: var(--color-text);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-text);
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-text);
+  --color-primary: var(--color-text);
+  --color-primary-foreground: var(--color-canvas);
+  --color-secondary: var(--color-surface-subtle);
+  --color-secondary-foreground: var(--color-text);
+  --color-muted: var(--color-surface-subtle);
+  --color-muted-foreground: var(--color-text-muted);
+  --color-accent: var(--color-surface-subtle);
+  --color-accent-foreground: var(--color-text);
+  --color-destructive: var(--color-danger);
+  --color-destructive-foreground: var(--color-surface);
+  --color-input: var(--color-border);
+  --color-ring: var(--color-focus);
+  /* Scrim behind modal surfaces. Declared here so no primitive reaches for a
+     raw black literal. */
+  --color-scrim: oklch(0% 0 0 / 50%);
+
+  /* Approved radii (DESIGN.md `rounded:`). `lg` is declared even though it
+     shares 8px with `md`, because leaving it out lets `rounded-lg` fall through
+     to Tailwind's unapproved 0.5rem default. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-full: 9999px;
+
+  /* Approved type scale (DESIGN.md Typography). */
+  --text-12: 12px;
+  --text-14: 14px;
+  --text-16: 16px;
+  --text-20: 20px;
+  --text-24: 24px;
+  --text-32: 32px;
+
+  /* Bundled local font families. */
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-data);
+}
+
+/* --------------------------------------------------------------------------
+ * The approved 4px spacing scale (DESIGN.md `spacing:`).
+ *
+ * Deliberately NOT declared as Tailwind's `--spacing-<n>` theme keys. Those
+ * keys override individual steps of the stock scale, so declaring
+ * `--spacing-5: 24px` silently redefines every `*-5` utility (stock 20px) and
+ * the un-normalized shadcn markup that uses them. With the root font-size left
+ * at 16px, Tailwind's own 0.25rem step already IS a 4px grid — p-1/2/3/4/6/8/12
+ * land on 4/8/12/16/24/32/48px — so the stock scale and the approved scale
+ * agree, and these named tokens are referenced explicitly where a fixed value
+ * must not drift with the utility scale.
+ * ------------------------------------------------------------------------ */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+}
+
+/* --------------------------------------------------------------------------
+ * Semantic color tokens — dark canvas (DESIGN.md `colors:` *-dark). Overrides
+ * the light values emitted into :root by @theme; Tailwind utilities re-resolve.
+ * Paired with the `@custom-variant dark` declaration above so `dark:` utilities
+ * and these token values switch together.
+ * ------------------------------------------------------------------------ */
+.dark {
+  --color-canvas: #15171a;
+  --color-surface: #1e2125;
+  --color-surface-subtle: #282c31;
+  --color-text: #f3f4f6;
+  --color-text-muted: #aeb4bd;
+  --color-border: #3a3f46;
+  --color-focus: #58a6ff;
+  --color-recording: #ff6b6b;
+  --color-warning: #f2cc60;
+  --color-success: #56d364;
+  --color-danger: #ff7b72;
+  --color-disabled: #6b7280;
+}
+
+/* Data family: tabular numerals for timers and numeric columns. */
+code,
+.font-data {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size-adjust: var(--font-data-aspect);
+}
+
+/* Two-pixel keyboard focus treatment shared by every control. */
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+ * Forced-colors adaptation (DESIGN.md `Forced-colors adaptation`). Semantic
+ * meaning continues through text, icon, border style, or pattern rather than a
+ * preserved brand color; native controls keep their platform mapping.
+ * ------------------------------------------------------------------------ */
+@media (forced-colors: active) {
+  :root,
+  .dark {
+    --color-canvas: Canvas;
+    --color-surface: ButtonFace;
+    --color-surface-subtle: ButtonFace;
+    --color-text: CanvasText;
+    --color-text-muted: CanvasText;
+    --color-border: ButtonBorder;
+    --color-focus: Highlight;
+    --color-recording: CanvasText;
+    --color-warning: CanvasText;
+    --color-success: CanvasText;
+    --color-danger: CanvasText;
+    --color-disabled: GrayText;
+  }
+
+  /* Native semantics keep their platform mapping (DESIGN.md forced-colors
+     table): links stay LinkText with the underline preserved, buttons stay
+     ButtonText on ButtonFace. */
+  a:any-link {
+    color: LinkText;
+    text-decoration: underline;
+  }
+  button,
+  [role='button'] {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonBorder;
+  }
+
+  /* Every semantic color collapses to CanvasText above, so recording, warning,
+     and danger each keep a distinct NON-color cue via border style. Keyed on
+     `data-variant`/`data-status`, which is what the primitives actually emit —
+     `data-state` is Radix's own attribute and its vocabulary is
+     open/closed/checked/unchecked/on/off/active/inactive/indeterminate, so a
+     `[data-state='destructive']` selector never matches anything. */
+  [data-variant='recording'],
+  [data-status='recording'] {
+    border: var(--focus-width) solid CanvasText;
+  }
+  [data-variant='warning'],
+  [data-status='warning'],
+  [data-status='degraded'] {
+    border: var(--focus-width) dashed CanvasText;
+  }
+  [data-variant='destructive'],
+  [data-variant='danger'],
+  [data-status='danger'] {
+    border: var(--focus-width) double CanvasText;
+  }
+  [data-variant='success'],
+  [data-status='success'] {
+    border: var(--focus-width) groove CanvasText;
+  }
+  [data-disabled],
+  [data-status='disabled'],
+  :disabled {
+    color: GrayText;
+    border-color: ButtonBorder;
+  }
+  /* Selection and keyboard focus never share the same outline shape. */
+  :focus-visible {
+    outline: var(--focus-width) solid Highlight;
+  }
+  [aria-selected='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Respect the user's motion preference: decoration off, no shift.
+ *
+ * `!important` is required. This rule's `*` selector has (0,0,0) specificity,
+ * so without it every Tailwind duration/animation utility — `animate-pulse`,
+ * `duration-200`, `data-[state=open]:duration-500` — is a class rule at (0,1,0)
+ * or higher and wins, leaving the preference unhonoured. Delays and smooth
+ * scrolling are reset too: collapsing only the duration still leaves an element
+ * frozen in its pre-animation state for the full delay.
+ * ------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
