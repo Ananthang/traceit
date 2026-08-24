@@ -1,0 +1,103 @@
+import type { ReadinessState } from '../../domain/readiness/model';
+import type { ReadinessPort } from '../../domain/ports/readiness_port';
+import type { StoragePressurePort, StorageEstimateResult } from '../../domain/ports/storage_pressure_port';
+
+export interface CheckReadinessResult {
+  readiness: ReadinessState;
+  /**
+   * Always populated when a check completes, regardless of which blocker (if
+   * any) wins precedence, so storage headroom can be shown whenever
+   * readiness is checked (AC-1), not only when storage itself blocks.
+   */
+  storage: StorageEstimateResult;
+}
+
+export class CheckReadinessUseCase {
+  constructor(
+    private readinessPort: ReadinessPort,
+    private storagePort: StoragePressurePort
+  ) {}
+
+  /**
+   * Projects the current readiness state by querying available ports.
+   * Resolves precedence: Tab restrictions > Storage pressure > Permission requirements.
+   *
+   * @param requiredPermissions Permissions required for the currently selected Evidence Streams.
+   */
+  async execute(requiredPermissions: string[] = []): Promise<CheckReadinessResult> {
+    try {
+      // Probe tab and storage together; storage is needed for display even
+      // when a tab restriction ends up taking precedence for `readiness.kind`.
+      const [tabResult, storage] = await Promise.all([
+        this.readinessPort.probeCurrentTab(),
+        this.storagePort.probeStorage(),
+      ]);
+
+      if (typeof tabResult === 'object' && tabResult !== null && 'error' in tabResult) {
+        return {
+          storage,
+          readiness: {
+            kind: 'unsupported_or_restricted',
+            blocker: {
+              type: tabResult.error === 'restricted' ? 'restricted_page' : 'unsupported_url',
+              reason: tabResult.error
+            }
+          }
+        };
+      }
+
+      if (storage.state === 'unsafe_headroom' || storage.state === 'unavailable') {
+        return {
+          storage,
+          readiness: {
+            kind: 'storage_unsafe',
+            blocker: {
+              type: storage.state === 'unavailable' ? 'estimation_unavailable' : 'insufficient_headroom',
+              reason: storage.state === 'unsafe_headroom'
+                ? `Required ${(storage.required / (1024 * 1024)).toFixed(0)}MB minimum headroom`
+                : 'Storage estimation unavailable'
+            }
+          }
+        };
+      }
+
+      if (requiredPermissions.length > 0) {
+        const hasPermissions = await this.readinessPort.probePermissions(requiredPermissions);
+        if (!hasPermissions) {
+          return {
+            storage,
+            readiness: {
+              kind: 'permission_required',
+              blocker: {
+                type: 'permission_required',
+                missingPermissions: requiredPermissions,
+                correctiveAction: 'request_permissions'
+              }
+            }
+          };
+        }
+      }
+
+      return { storage, readiness: { kind: 'ready' } };
+    } catch {
+      // Fallback in case of unexpected exceptions during capability probes
+      return {
+        storage: { state: 'unavailable' },
+        readiness: {
+          kind: 'unsupported_or_restricted',
+          blocker: {
+            type: 'missing_api',
+            reason: 'Failed to probe browser capabilities'
+          }
+        }
+      };
+    }
+  }
+
+  /**
+   * Subscribes to capability/permission changes to re-evaluate readiness.
+   */
+  subscribe(callback: () => void): () => void {
+    return this.readinessPort.subscribeToChanges(callback);
+  }
+}

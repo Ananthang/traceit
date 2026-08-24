@@ -1,0 +1,16 @@
+# Taste
+- Requires Google Chrome extension development standards and "Google-level" / world-class coding standards to be explicitly stated in stories and acceptance criteria. Confidence: 0.95
+- Requires 100% unit test coverage and 100% end-to-end testing as hard, non-negotiable requirements for every story. Confidence: 0.95
+- Demands zero lint issues, zero TypeScript errors, and a clean build as explicit acceptance criteria in every story. Confidence: 0.9
+- Expects production-ready output with nothing skipped — all requirements must be covered, no partial or "skip" handling. Confidence: 0.85
+- Wants clean folder structure and consistent coding standards enforced across the codebase. Confidence: 0.8
+- Preferred stack for this project: TypeScript + Vite + React + shadcn/ui + lucide icons, MIT-licensed packages, and SonarQube checks. Confidence: 0.9
+- Prefers incremental implementation, one story at a time, and explicitly forbids uncontrolled whole-repository rewrites. Confidence: 0.8
+- Wants planning artifacts (PRD, architecture, plan, UX) used as ground truth without assumptions, researching externally (internet) when documents are insufficient. Confidence: 0.85
+- Prefers story sequencing to be pressure-tested for hidden dependencies and missed critical decisions, especially for Chrome extension specifics. Confidence: 0.75
+- Prefers to batch creation of all stories/artifacts and review them in a single approval pass. Confidence: 0.7
+- Wants outdated/duplicate documents archived rather than deleted or left in place. Confidence: 0.8
+- Likes delegating large multi-part tasks to subagents. Confidence: 0.7
+- When issues are found, prefers the agent to present recommendations and ask before applying fixes. Confidence: 0.8
+- Wants confirmation of readiness ("can I start?") before beginning implementation. Confidence: 0.7
+- Wants a documented, consistent design system (color palette and typography) applied consistently across the entire codebase, including human-facing UX design documents. Confidence: 0.85

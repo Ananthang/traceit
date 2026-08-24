@@ -1,5 +1,11 @@
 # Deferred Work
 
+## Deferred from: code review of story-1.4 (2026-08-14)
+
+- **Active/recoverable-session detection is unimplemented** — `recording_elsewhere`/`recovery_available` `ReadinessState` variants and their UI branches were removed from story 1.4's scope rather than built, since no probe exists for them. Deferred: the session-store contract from Stories 1.1–1.3 needs confirming before a probe can be written against it without guessing at an unstable API.
+
+- **Evidence Streams checkboxes are a hardcoded interim default, not derived from real selection** — `src/app/popup/components/readiness_view.tsx:76-91` shows all three streams as permanently checked/disabled. Deferred: Story 1.5 owns evidence-stream configuration and hasn't landed, so there is no real preference data to bind to yet; the checkboxes are marked in-code as an explicit interim default until then.
+
 ## Deferred from: code review of story-1.1 (2026-08-01)
 
 - **`release/compatibility_manifest.schema.json` not created** — The Architecture Spine Structural Seed lists this alongside `verification_verdict.schema.json`, and Dev Notes requires `release/*.schema.json` (plural). Only the verdict schema exists. Deferred: Story 1.2 owns the initial canonical contents of the contract skeletons.
