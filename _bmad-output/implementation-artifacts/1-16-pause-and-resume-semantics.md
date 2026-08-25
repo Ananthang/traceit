@@ -1,6 +1,6 @@
 # Story 1.16: Pause and Resume Semantics
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

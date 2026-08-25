@@ -19,6 +19,14 @@ export default defineConfig({
       testMatch: 'browser_lifecycle/**/*.spec.ts',
     },
     {name: 'fixture-build', testMatch: 'fixture_build/**/*.spec.ts'},
+    {
+      name: 'extension-capture',
+      testMatch: 'extension/**/*.spec.ts',
+      use: {
+        // launched per-test via chromium.launchPersistentContext; see fixture below
+        headless: false,
+      },
+    },
   ],
   webServer: {
     command: 'node tools/build/serve_dist.mjs',

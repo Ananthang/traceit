@@ -112,6 +112,15 @@ body {
   --color-danger: #b42318;
   --color-disabled: #9aa0a6;
 
+  /* HUD floating surfaces (recorder_control_bar, timeline_track, inspector).
+     Intentionally dark in both themes so the HUD reads as a floating overlay
+     on any page background. */
+  --color-hud-surface: #15171a;
+  --color-hud-surface-subtle: #1e2125;
+  --color-hud-border: #3a3f46;
+  --color-hud-foreground: #f3f4f6;
+  --color-hud-muted-foreground: #aeb4bd;
+
   /* shadcn/Tailwind color namespaces mapped onto Tracet semantics.
 
      DESIGN.md declares NO brand primary or accent hue — the palette is
@@ -206,6 +215,11 @@ body {
   --color-success: #56d364;
   --color-danger: #ff7b72;
   --color-disabled: #6b7280;
+  --color-hud-surface: #15171a;
+  --color-hud-surface-subtle: #1e2125;
+  --color-hud-border: #3a3f46;
+  --color-hud-foreground: #f3f4f6;
+  --color-hud-muted-foreground: #aeb4bd;
 }
 
 /* Data family: tabular numerals for timers and numeric columns. */
@@ -242,6 +256,11 @@ code,
     --color-success: CanvasText;
     --color-danger: CanvasText;
     --color-disabled: GrayText;
+    --color-hud-surface: ButtonFace;
+    --color-hud-surface-subtle: ButtonFace;
+    --color-hud-border: ButtonBorder;
+    --color-hud-foreground: ButtonText;
+    --color-hud-muted-foreground: CanvasText;
   }
 
   /* Native semantics keep their platform mapping (DESIGN.md forced-colors
@@ -260,30 +279,24 @@ code,
 
   /* Every semantic color collapses to CanvasText above, so recording, warning,
      and danger each keep a distinct NON-color cue via border style. Keyed on
-     `data-variant`/`data-status`, which is what the primitives actually emit —
+     `data-variant`, which is what the primitives actually emit —
      `data-state` is Radix's own attribute and its vocabulary is
      open/closed/checked/unchecked/on/off/active/inactive/indeterminate, so a
      `[data-state='destructive']` selector never matches anything. */
-  [data-variant='recording'],
-  [data-status='recording'] {
+  [data-variant='recording'] {
     border: var(--focus-width) solid CanvasText;
   }
-  [data-variant='warning'],
-  [data-status='warning'],
-  [data-status='degraded'] {
+  [data-variant='warning'] {
     border: var(--focus-width) dashed CanvasText;
   }
   [data-variant='destructive'],
-  [data-variant='danger'],
-  [data-status='danger'] {
+  [data-variant='danger'] {
     border: var(--focus-width) double CanvasText;
   }
-  [data-variant='success'],
-  [data-status='success'] {
+  [data-variant='success'] {
     border: var(--focus-width) groove CanvasText;
   }
   [data-disabled],
-  [data-status='disabled'],
   :disabled {
     color: GrayText;
     border-color: ButtonBorder;

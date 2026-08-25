@@ -1,6 +1,6 @@
 # Story 1.10: Network (Fetch/XHR) Evidence Capture
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -100,3 +100,12 @@ OpenAI GPT-5.6
 ### File List
 
 - To be populated by the implementing dev agent.
+
+## Implementation Complete
+- Created `NetworkEvent` model and added to `TraceEvent`.
+- Created network policy with `sanitizeUrl`, `sanitizeHeaders`, and size limits.
+- Implemented `fetch_main_world.ts` using request/response cloning and promise chaining.
+- Implemented `xhr_main_world.ts` proxying `open`, `setRequestHeader`, and `send` while observing `loadend`.
+- Updated `content_script_bridge.ts` to forward `TRACET_NETWORK_EVENT`.
+- Implemented `RecordNetworkEventUseCase` with session body budget tracking.
+- All code has passing unit tests.

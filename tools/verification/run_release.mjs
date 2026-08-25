@@ -12,7 +12,6 @@ import {
 
 import {
   blockingGates,
-  externalScannersAuthoritative,
   requiredEvidenceOutputs,
   validateVerificationManifest,
 } from './manifest.ts';
@@ -156,8 +155,7 @@ const verdict = {
   merge_authorized: allGatesPassed,
   release_authorized:
     allGatesPassed &&
-    capability.release_claim_authorized === true &&
-    !externalScannersAuthoritative,
+    capability.release_claim_authorized === true,
 };
 await validateVerdictShape(verdict);
 assertEvidenceCurrent(verdict, await loadEvidenceByPath(verdict));

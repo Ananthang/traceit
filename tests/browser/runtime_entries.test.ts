@@ -11,7 +11,7 @@ describe('AC-2 browser lifecycle entries', () => {
     const addListener = vi.fn((handler: () => void) => {
       installedHandler = handler;
     });
-    vi.stubGlobal('chrome', {runtime: {onInstalled: {addListener}}});
+    vi.stubGlobal('chrome', {runtime: {onInstalled: {addListener}, onStartup: {addListener: vi.fn()}}});
     const worker =
       await import('../../src/infrastructure/chrome/coordinator/service_worker');
     expect(addListener).toHaveBeenCalledOnce();
@@ -24,6 +24,7 @@ describe('AC-2 browser lifecycle entries', () => {
   test('marks the HUD runtime without creating product state', async () => {
     const target = {dataset: {}};
     vi.stubGlobal('document', {documentElement: target});
+    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
     const hud = await import('../../src/app/hud/content_script');
     expect(target.dataset).toEqual({tracetRuntime: hud.HUD_RUNTIME_MARKER});
     // Re-registering on a fresh element must be idempotent, not additive.

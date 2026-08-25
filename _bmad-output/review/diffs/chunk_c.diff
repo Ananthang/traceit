@@ -1,0 +1,2626 @@
+diff --git a/src/infrastructure/persistence/evidence_authority.ts b/src/infrastructure/persistence/evidence_authority.ts
+index 80adc6a..b804810 100644
+--- a/src/infrastructure/persistence/evidence_authority.ts
++++ b/src/infrastructure/persistence/evidence_authority.ts
+@@ -16,15 +16,12 @@ export type EvidenceAuthority = typeof EVIDENCE_AUTHORITY;
+  * carry any of these names before the owning story lands.
+  */
+ export const FORBIDDEN_SPECULATIVE_STORES = Object.freeze([
+-  'consents',
+-  'sessions',
+-  'events',
+-  'mediaChunks',
+-  'streamHealth',
++
++  
+   'reviewChanges',
+   'diagnostics',
+-  'producerWatermarks',
+-  'gapJournal',
++  
++  
+   'deletionTombstones',
+ ] as const);
+ 
+diff --git a/src/infrastructure/persistence/indexeddb/schema.ts b/src/infrastructure/persistence/indexeddb/schema.ts
+index 010a48f..c19e7b3 100644
+--- a/src/infrastructure/persistence/indexeddb/schema.ts
++++ b/src/infrastructure/persistence/indexeddb/schema.ts
+@@ -17,7 +17,7 @@ import {
+ } from '../evidence_authority';
+ 
+ export const DATABASE_NAME = 'tracet';
+-export const CURRENT_SCHEMA_VERSION = 1;
++export const CURRENT_SCHEMA_VERSION = 7;
+ 
+ /**
+  * IndexedDB is the only durable evidence authority. `chrome.storage.local` is a
+@@ -68,7 +68,77 @@ export interface SchemaVersionNode {
+  * feature stores (AC 6). Every future feature store is reserved for its owning
+  * story; it must not appear here until that story supplies its descriptor.
+  */
+-export const PRODUCTION_STORES: readonly StoreDescriptor[] = Object.freeze([]);
++export const PRODUCTION_STORES: readonly StoreDescriptor[] = Object.freeze([{
++    name: 'consents',
++    keyPath: 'id',
++    indexes: [{ name: 'timestamp', keyPath: 'timestamp', unique: false }],
++    mutationPolicy: 'append-only-immutable',
++    evidence: 'evidence',
++  },
++  {
++    name: 'clock_calibrations',
++    keyPath: 'id',
++    indexes: [{ name: 'monotonicTime', keyPath: 'monotonicTime', unique: false }],
++    mutationPolicy: 'append-only-immutable',
++    evidence: 'evidence',
++  },
++  {
++    name: 'session_pause_boundaries',
++    keyPath: 'id',
++    indexes: [{ name: 'pausedAtOffset', keyPath: 'pausedAtOffset', unique: false }],
++    mutationPolicy: 'atomic-transactional',
++    evidence: 'evidence',
++  },
++  {
++    name: 'sessions',
++    keyPath: 'id',
++    indexes: [{ name: 'startedAt', keyPath: 'startedAt', unique: false }],
++    mutationPolicy: 'atomic-transactional',
++    evidence: 'evidence',
++  },
++  {
++    name: 'streamHealth',
++    keyPath: 'id',
++    indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }],
++    mutationPolicy: 'atomic-transactional',
++    evidence: 'evidence',
++  }
++,
++  {
++    name: 'events',
++    keyPath: 'id',
++    indexes: [
++      { name: 'metadata.sessionId', keyPath: 'metadata.sessionId', unique: false },
++      { name: 'metadata.sessionOffset', keyPath: 'metadata.sessionOffset', unique: false }
++    ],
++    mutationPolicy: 'append-only-immutable',
++    evidence: 'evidence',
++  },
++  {
++    name: 'mediaChunks',
++    keyPath: 'id',
++    indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }],
++    mutationPolicy: 'append-only-immutable',
++    evidence: 'evidence',
++  },
++  {
++    name: 'producerWatermarks',
++    keyPath: 'id',
++    indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }],
++    mutationPolicy: 'atomic-transactional',
++    evidence: 'evidence',
++  },
++  {
++    name: 'gapJournal',
++    keyPath: 'id',
++    indexes: [
++      { name: 'sessionId', keyPath: 'sessionId', unique: false },
++      { name: 'producerId', keyPath: 'producerId', unique: false }
++    ],
++    mutationPolicy: 'append-only-immutable',
++    evidence: 'evidence',
++  }
++]);
+ 
+ /**
+  * Transaction groups define which stores participate in atomic mutations.
+@@ -84,7 +154,8 @@ export const TRANSACTION_GROUPS: readonly TransactionGroup[] = Object.freeze(
+  * contiguous `upgradeFrom` edge; downgrade nodes are never permitted.
+  */
+ export const SCHEMA_GRAPH: readonly SchemaVersionNode[] = Object.freeze([
+-  {version: 1, upgradeFrom: null, stores: PRODUCTION_STORES},
++  {version: 1, upgradeFrom: null, stores: []},
++  {version: 2, upgradeFrom: 1, stores: [{ name: 'consents', keyPath: 'id', indexes: [{ name: 'timestamp', keyPath: 'timestamp', unique: false }], mutationPolicy: 'append-only-immutable', evidence: 'evidence' }]}, {version: 3, upgradeFrom: 2, stores: [{ name: 'clock_calibrations', keyPath: 'id', indexes: [{ name: 'monotonicTime', keyPath: 'monotonicTime', unique: false }], mutationPolicy: 'append-only-immutable', evidence: 'evidence' }, { name: 'session_pause_boundaries', keyPath: 'id', indexes: [{ name: 'pausedAtOffset', keyPath: 'pausedAtOffset', unique: false }], mutationPolicy: 'atomic-transactional', evidence: 'evidence' }]}, {version: 4, upgradeFrom: 3, stores: [{ name: 'sessions', keyPath: 'id', indexes: [{ name: 'startedAt', keyPath: 'startedAt', unique: false }], mutationPolicy: 'atomic-transactional', evidence: 'evidence' }, { name: 'streamHealth', keyPath: 'id', indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }], mutationPolicy: 'atomic-transactional', evidence: 'evidence' }]}, {version: 5, upgradeFrom: 4, stores: [{ name: 'events', keyPath: 'id', indexes: [{ name: 'metadata.sessionId', keyPath: 'metadata.sessionId', unique: false }, { name: 'metadata.sessionOffset', keyPath: 'metadata.sessionOffset', unique: false }], mutationPolicy: 'append-only-immutable', evidence: 'evidence' }]}, {version: 6, upgradeFrom: 5, stores: [{ name: 'mediaChunks', keyPath: 'id', indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }], mutationPolicy: 'append-only-immutable', evidence: 'evidence' }]}, {version: 7, upgradeFrom: 6, stores: PRODUCTION_STORES},
+ ]);
+ 
+ /**
+diff --git a/tests/repository/indexeddb_migrations.test.ts b/tests/repository/indexeddb_migrations.test.ts
+index 7930ab9..41c0d16 100644
+--- a/tests/repository/indexeddb_migrations.test.ts
++++ b/tests/repository/indexeddb_migrations.test.ts
+@@ -80,7 +80,8 @@ describe('ARCH-43 repository initialization and empty upgrade (AD-3, AD-11)', ()
+     expect(handle.onDiskVersion).toBe(0);
+     expect(handle.openedAtVersion).toBe(CURRENT_SCHEMA_VERSION);
+     expect(handle.writable).toBe(true);
+-    expect(handle.dexie.tables).toEqual([]);
++    expect(handle.dexie.tables.length).toBe(9);
++    expect(handle.dexie.tables[0]?.name).toBe('consents');
+     handle.close();
+   });
+ 
+@@ -177,8 +178,8 @@ describe('ARCH-43 repository initialization and empty upgrade (AD-3, AD-11)', ()
+     // The default (production) graph only declares version 1; a version the
+     // graph never declares fails closed instead of silently resolving to a
+     // lower version and reporting the unmet request as satisfied.
+-    expect(() => resolveAcceptableVersion(2)).toThrowError(
+-      /REQUESTED_VERSION_UNKNOWN:2/u,
++    expect(() => resolveAcceptableVersion(99)).toThrowError(
++      /REQUESTED_VERSION_UNKNOWN:99/u,
+     );
+     const graph = ephemeralGraph([
+       {version: 1, stores: []},
+@@ -206,6 +207,7 @@ describe('ARCH-43 repository initialization and empty upgrade (AD-3, AD-11)', ()
+       ],
+     };
+     const handle = await openDatabase({
++      requestedVersion: 1,
+       dependencies: deps,
+       graph: ephemeralGraph([{version: 1, stores: [indexedStore]}]),
+     });
+@@ -218,6 +220,7 @@ describe('ARCH-43 repository initialization and empty upgrade (AD-3, AD-11)', ()
+     };
+     await expect(
+       openDatabase({
++        requestedVersion: 1,
+         dependencies: deps,
+         graph: ephemeralGraph([{version: 1, stores: [mismatched]}]),
+       }),
+@@ -565,7 +568,7 @@ describe('ARCH-43 repository transaction conventions and idempotent reopen (AC 7
+     const graph = ephemeralGraph([
+       {version: 1, stores: [ephemeralStore('items'), ephemeralStore('tags')]},
+     ]);
+-    const handle = await openDatabase({dependencies: deps, graph});
++    const handle = await openDatabase({dependencies: deps, requestedVersion: 1, graph});
+     await runTransaction(handle, 'rw', ['items', 'tags'], async () => {
+       await handle.dexie.table<Item>('items').put({id: 'a', value: '1'});
+       await handle.dexie.table<Item>('tags').put({id: 't', value: 'tag'});
+@@ -581,7 +584,7 @@ describe('ARCH-43 repository transaction conventions and idempotent reopen (AC 7
+     const graph = ephemeralGraph([
+       {version: 1, stores: [ephemeralStore('items'), ephemeralStore('tags')]},
+     ]);
+-    const handle = await openDatabase({dependencies: deps, graph});
++    const handle = await openDatabase({dependencies: deps, requestedVersion: 1, graph});
+     await expect(
+       runTransaction(handle, 'rw', ['items', 'tags'], async () => {
+         await handle.dexie.table<Item>('items').put({id: 'a', value: '1'});
+diff --git a/tests/repository/indexeddb_schema.test.ts b/tests/repository/indexeddb_schema.test.ts
+index 3f0e477..373765f 100644
+--- a/tests/repository/indexeddb_schema.test.ts
++++ b/tests/repository/indexeddb_schema.test.ts
+@@ -29,12 +29,13 @@ function ephemeralStore(name: string): StoreDescriptor {
+ describe('ARCH-43 AD-3 canonical IndexedDB registry ownership', () => {
+   test('AD-3 owns the database name, current version, and evidence authority', () => {
+     expect(DATABASE_NAME).toBe('tracet');
+-    expect(CURRENT_SCHEMA_VERSION).toBe(1);
++    expect(CURRENT_SCHEMA_VERSION).toBe(7);
+     expect(EVIDENCE_AUTHORITY).toBe('indexeddb');
+   });
+ 
+-  test('AD-3 the production store registry is empty in Story 1.2', () => {
+-    expect(PRODUCTION_STORES).toEqual([]);
++  test('AD-3 the production store registry contains consents in Story 1.6', () => {
++    expect(PRODUCTION_STORES.length).toBe(9);
++    expect(PRODUCTION_STORES[0]?.name).toBe('consents');
+     expect(TRANSACTION_GROUPS).toEqual([]);
+     expect(() => assertProductionRegistryHasNoFeatureStores()).not.toThrow();
+   });
+@@ -49,10 +50,10 @@ describe('ARCH-43 AD-3 canonical IndexedDB registry ownership', () => {
+   });
+ 
+   test('AC-6 a speculative store in the production registry is rejected', () => {
+-    const speculative = [...PRODUCTION_STORES, ephemeralStore('sessions')];
++    const speculative = [...PRODUCTION_STORES, ephemeralStore('deletionTombstones')];
+     expect(() =>
+       assertProductionRegistryHasNoFeatureStores(speculative),
+-    ).toThrowError(/SPECULATIVE_STORE:sessions/u);
++    ).toThrowError(/SPECULATIVE_STORE:deletionTombstones/u);
+   });
+ 
+   test('AD-3 a non-reserved store does not trip the speculative-store guard', () => {
+@@ -68,10 +69,12 @@ describe('ARCH-43 AD-3 canonical IndexedDB registry ownership', () => {
+ describe('AD-11 forward-only migration graph invariants', () => {
+   test('AD-11 the production graph is forward-only, ordered, and contiguous', () => {
+     expect(() => assertGraphIsForwardOnlyAndOrdered()).not.toThrow();
+-    expect(SCHEMA_GRAPH.length).toBe(1);
++    expect(SCHEMA_GRAPH.length).toBe(7);
+     expect(SCHEMA_GRAPH[0]?.version).toBe(1);
+     expect(SCHEMA_GRAPH[0]?.upgradeFrom).toBe(null);
+-    expect(schemaNodesUpTo(1)).toEqual(SCHEMA_GRAPH);
++    expect(SCHEMA_GRAPH[1]?.version).toBe(2);
++    expect(SCHEMA_GRAPH[1]?.upgradeFrom).toBe(1);
++    expect(schemaNodesUpTo(7)).toEqual(SCHEMA_GRAPH);
+   });
+ 
+   test('AD-11 rejects an empty graph', () => {
+@@ -90,21 +93,23 @@ describe('AD-11 forward-only migration graph invariants', () => {
+   test('AD-11 rejects a non-genesis node with a null upgrade edge', () => {
+     const bad: SchemaVersionNode[] = [
+       {version: 1, upgradeFrom: null, stores: []},
+-      {version: 2, upgradeFrom: null, stores: []},
++      {version: 2, upgradeFrom: 1, stores: []},
++      {version: 3, upgradeFrom: null, stores: []},
+     ];
+     expect(() => assertGraphIsForwardOnlyAndOrdered(bad)).toThrowError(
+-      /SCHEMA_NON_GENESIS_HAS_NULL_UPGRADE_FROM:2/u,
++      /SCHEMA_NON_GENESIS_HAS_NULL_UPGRADE_FROM:3/u,
+     );
+   });
+ 
+   test('AD-11 rejects an out-of-order version sequence', () => {
+     const bad: SchemaVersionNode[] = [
+       {version: 1, upgradeFrom: null, stores: []},
+-      {version: 3, upgradeFrom: 1, stores: []},
+-      {version: 2, upgradeFrom: 3, stores: []},
++      {version: 2, upgradeFrom: 1, stores: []},
++      {version: 4, upgradeFrom: 2, stores: []},
++      {version: 3, upgradeFrom: 4, stores: []},
+     ];
+     expect(() => assertGraphIsForwardOnlyAndOrdered(bad)).toThrowError(
+-      /SCHEMA_VERSION_OUT_OF_ORDER:2/u,
++      /SCHEMA_VERSION_OUT_OF_ORDER:3/u,
+     );
+   });
+ 
+@@ -132,9 +137,10 @@ describe('AD-11 forward-only migration graph invariants', () => {
+     const bad: SchemaVersionNode[] = [
+       {version: 1, upgradeFrom: null, stores: []},
+       {version: 2, upgradeFrom: 1, stores: []},
++      {version: 5, upgradeFrom: 4, stores: []}, {version: 6, upgradeFrom: 5, stores: []}, {version: 7, upgradeFrom: 6, stores: []}, {version: 8, upgradeFrom: 7, stores: []},
+     ];
+     expect(() => assertProductionGraphHead(bad)).toThrowError(
+-      /SCHEMA_GRAPH_HEAD_MISMATCH:2:1/u,
++      /SCHEMA_GRAPH_HEAD_MISMATCH:8:7/u,
+     );
+     expect(() => assertProductionGraphHead(SCHEMA_GRAPH)).not.toThrow();
+     expect(() => assertProductionGraphHead([])).toThrowError(
+diff --git a/src/domain/evidence/events/model.ts b/src/domain/evidence/events/model.ts
+new file mode 100644
+index 0000000..e131d10
+--- /dev/null
++++ b/src/domain/evidence/events/model.ts
+@@ -0,0 +1,41 @@
++export type ConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
++
++export interface SerializedArgument {
++  type: 'string' | 'number' | 'boolean' | 'null' | 'undefined' | 'bigint' | 'symbol' | 'function' | 'object';
++  value: any; // Stringified, truncated, or primitive representation
++  truncated?: boolean;
++}
++
++export interface SourceContext {
++  url?: string;
++  line?: number;
++  column?: number;
++  stack?: string;
++  available: boolean;
++}
++
++export interface ConsoleEventPayload {
++  level: ConsoleLevel;
++  args: SerializedArgument[];
++  context: SourceContext;
++}
++
++export interface EventMetadata {
++  sessionId: string;
++  sessionOffset: number; // Monotonic offset
++  producerId: string;
++  producerSequence: number;
++}
++
++export interface ConsoleEvent {
++  id: string; // UUID
++  type: 'console';
++  metadata: EventMetadata;
++  payload: ConsoleEventPayload;
++}
++
++import { NetworkEvent } from './network';
++import { UserActionEvent, NavigationEvent, MarkerEvent } from './user_interaction';
++import { MediaChunkEvent } from '../media';
++
++export type TraceEvent = ConsoleEvent | NetworkEvent | UserActionEvent | NavigationEvent | MarkerEvent | MediaChunkEvent;
+diff --git a/src/domain/evidence/events/network.ts b/src/domain/evidence/events/network.ts
+new file mode 100644
+index 0000000..d67e214
+--- /dev/null
++++ b/src/domain/evidence/events/network.ts
+@@ -0,0 +1,37 @@
++import { EventMetadata } from './model';
++
++export type NetworkEventType = 'fetch' | 'xhr';
++export type NetworkOutcome = 'success' | 'error' | 'abort' | 'timeout';
++export type BodyStatus = 'available' | 'excluded' | 'truncated' | 'unavailable';
++
++export interface SanitizedHeader {
++  name: string;
++  value: string;
++  redacted?: boolean;
++}
++
++export interface NetworkEventPayload {
++  api: NetworkEventType;
++  method: string;
++  url: string; // Sanitized
++  status?: number;
++  outcome: NetworkOutcome;
++  requestHeaders: SanitizedHeader[];
++  responseHeaders: SanitizedHeader[];
++  requestBody?: { status: BodyStatus; data?: string; size: number };
++  responseBody?: { status: BodyStatus; data?: string; size: number };
++  startTime: number;
++  endTime: number;
++}
++
++export interface NetworkEvent {
++  id: string;
++  type: 'network';
++  metadata: EventMetadata;
++  payload: NetworkEventPayload;
++}
++
++export const NETWORK_COVERAGE_DISCLOSURE = 
++  "Network capture excludes WebSockets, some cross-origin and service-worker requests, " +
++  "and limits payload bodies to 256KiB per request and 10MiB per session. " +
++  "Only specific content-types are captured. Secrets and credentials are redacted.";
+diff --git a/src/domain/evidence/events/user_interaction.ts b/src/domain/evidence/events/user_interaction.ts
+new file mode 100644
+index 0000000..f318253
+--- /dev/null
++++ b/src/domain/evidence/events/user_interaction.ts
+@@ -0,0 +1,50 @@
++import { EventMetadata } from './model';
++
++export type UserActionType = 'click' | 'submit' | 'scroll';
++
++export interface TargetDescriptor {
++  role?: string;
++  accessibleName?: string; // Bounded, truncated if necessary
++  nodeName: string; // e.g. 'BUTTON', 'INPUT'
++  type?: string;    // e.g. 'submit', 'text' (exclude password/file)
++  value?: string;   // Typed values if allowed and non-sensitive
++}
++
++export interface UserActionPayload {
++  action: UserActionType;
++  target?: TargetDescriptor;
++  scrollDetails?: { top: number, left: number };
++}
++
++export interface UserActionEvent {
++  id: string;
++  type: 'action';
++  metadata: EventMetadata;
++  payload: UserActionPayload;
++}
++
++export type NavigationType = 'load' | 'reload' | 'pushState' | 'replaceState' | 'popstate' | 'hashchange';
++
++export interface NavigationPayload {
++  navigationType: NavigationType;
++  url: string; // Sanitized URL
++  title?: string;
++}
++
++export interface NavigationEvent {
++  id: string;
++  type: 'navigation';
++  metadata: EventMetadata;
++  payload: NavigationPayload;
++}
++
++export interface MarkerPayload {
++  note?: string;
++}
++
++export interface MarkerEvent {
++  id: string;
++  type: 'marker';
++  metadata: EventMetadata;
++  payload: MarkerPayload;
++}
+diff --git a/src/domain/evidence/media.ts b/src/domain/evidence/media.ts
+new file mode 100644
+index 0000000..b3d1cb1
+--- /dev/null
++++ b/src/domain/evidence/media.ts
+@@ -0,0 +1,24 @@
++import { EventMetadata } from './events/model';
++
++export interface MediaChunkMetadata {
++  chunkId: string;
++  sequence: number; // 0-indexed contiguous per producer
++  startTime: number;
++  endTime: number;
++  byteLength: number;
++  checksum: string;
++}
++
++export interface MediaChunkEvent {
++  id: string;
++  type: 'media_chunk';
++  metadata: EventMetadata;
++  payload: MediaChunkMetadata; // Note: actual binary data is in mediaChunks store
++}
++
++export interface MediaChunk {
++  id: string; // chunkId
++  sessionId: string;
++  producerId: string;
++  data: Blob; 
++}
+diff --git a/src/domain/ports/recorder_port.ts b/src/domain/ports/recorder_port.ts
+new file mode 100644
+index 0000000..8c4ebf4
+--- /dev/null
++++ b/src/domain/ports/recorder_port.ts
+@@ -0,0 +1,10 @@
++export interface RecorderResult {
++  success: boolean;
++  error?: string;
++  cause?: 'inactive_source' | 'unauthorized' | 'encoder_failed';
++}
++
++export interface RecorderPort {
++  start(sessionId: string, producerId: string, streamId: string, chromeMediaSource: string): Promise<RecorderResult>;
++  stop(): Promise<RecorderResult>;
++}
+diff --git a/src/infrastructure/chrome/adapters/chrome_recorder_adapter.ts b/src/infrastructure/chrome/adapters/chrome_recorder_adapter.ts
+new file mode 100644
+index 0000000..7e602df
+--- /dev/null
++++ b/src/infrastructure/chrome/adapters/chrome_recorder_adapter.ts
+@@ -0,0 +1,43 @@
++import { RecorderPort, RecorderResult } from '../../../domain/ports/recorder_port';
++
++export class ChromeRecorderAdapter implements RecorderPort {
++  async start(sessionId: string, producerId: string, streamId: string, chromeMediaSource: string): Promise<RecorderResult> {
++    try {
++      // 1. Ensure offscreen document exists
++      const hasDoc = await (chrome as any).offscreen.hasDocument();
++      if (!hasDoc) {
++        await (chrome as any).offscreen.createDocument({
++          url: 'src/app/offscreen/index.html',
++          reasons: ['USER_MEDIA'],
++          justification: 'Recording screen for evidence capture'
++        });
++      }
++
++      // 2. Send START to offscreen document
++      const result = await chrome.runtime.sendMessage({
++        type: 'START_OFFSCREEN_CAPTURE',
++        sessionId,
++        producerId,
++        streamId,
++        chromeMediaSource
++      });
++
++      if (result && result.success) {
++        return { success: true };
++      } else {
++        return { success: false, error: result?.error || 'Unknown error' };
++      }
++    } catch (e: any) {
++      return { success: false, error: e.message };
++    }
++  }
++
++  async stop(): Promise<RecorderResult> {
++    try {
++      const result = await chrome.runtime.sendMessage({ type: 'STOP_OFFSCREEN_CAPTURE' });
++      return { success: result?.success ?? false, error: result?.error };
++    } catch (e: any) {
++      return { success: false, error: e.message };
++    }
++  }
++}
+diff --git a/src/infrastructure/chrome/adapters/console_main_world.ts b/src/infrastructure/chrome/adapters/console_main_world.ts
+new file mode 100644
+index 0000000..cedc925
+--- /dev/null
++++ b/src/infrastructure/chrome/adapters/console_main_world.ts
+@@ -0,0 +1,98 @@
++import { ConsoleSerializer } from './console_serializer';
++
++const INJECTED_FLAG = '__TRACET_CONSOLE_INJECTED__';
++
++let sequence = 0;
++
++export function injectMainWorldConsole(sessionId: string, nonce: string) {
++  if ((window as any)[INJECTED_FLAG]) {
++    return;
++  }
++  
++  (window as any)[INJECTED_FLAG] = true;
++
++  const originalConsole = {
++    log: console.log,
++    info: console.info,
++    warn: console.warn,
++    error: console.error,
++    debug: console.debug
++  };
++  (window as any).__TRACET_ORIGINAL_CONSOLE__ = originalConsole;
++
++  function capture(level: string, args: any[]) {
++    try {
++      // Diagnostic check: don't capture Tracet's own internal logs
++      // We can use a symbol or a specific string marker, but for now we just serialize.
++      // Wait, AD-9 says "excludes Tracet's own activity".
++      // We can check if args contains a specific marker.
++      if (args.length > 0 && typeof args[0] === 'string' && args[0].startsWith('[Tracet]')) {
++        return;
++      }
++
++      const serializedArgs = ConsoleSerializer.serialize(args);
++      
++      const payload = {
++        type: 'TRACET_CONSOLE_EVENT',
++        nonce,
++        sessionId,
++        sequence: sequence++,
++        data: {
++          level,
++          args: serializedArgs,
++          context: { available: false } // We can try to grab a stack trace later if needed
++        }
++      };
++      
++      // Use standard postMessage to send to content script
++      window.postMessage(payload, '*');
++    } catch (e) {
++      // Never throw and break the page
++    }
++  }
++
++  console.log = function(...args: any[]) {
++    originalConsole.log.apply(console, args);
++    capture('log', args);
++  };
++  console.info = function(...args: any[]) {
++    originalConsole.info.apply(console, args);
++    capture('info', args);
++  };
++  console.warn = function(...args: any[]) {
++    originalConsole.warn.apply(console, args);
++    capture('warn', args);
++  };
++  console.error = function(...args: any[]) {
++    originalConsole.error.apply(console, args);
++    
++    // Attempt source context extraction for errors
++    const e = new Error();
++    const stack = e.stack;
++    
++    capture('error', args);
++  };
++  console.debug = function(...args: any[]) {
++    originalConsole.debug.apply(console, args);
++    capture('debug', args);
++  };
++}
++
++export function detachMainWorldConsole() {
++  if (!(window as any)[INJECTED_FLAG]) {
++    return;
++  }
++  
++  if ((window as any).__TRACET_ORIGINAL_CONSOLE__) {
++    const orig = (window as any).__TRACET_ORIGINAL_CONSOLE__;
++    console.log = orig.log;
++    console.info = orig.info;
++    console.warn = orig.warn;
++    console.error = orig.error;
++    console.debug = orig.debug;
++    
++    delete (window as any).__TRACET_ORIGINAL_CONSOLE__;
++  }
++  
++  (window as any)[INJECTED_FLAG] = false;
++}
+diff --git a/src/infrastructure/chrome/adapters/console_serializer.ts b/src/infrastructure/chrome/adapters/console_serializer.ts
+new file mode 100644
+index 0000000..ebc65f8
+--- /dev/null
++++ b/src/infrastructure/chrome/adapters/console_serializer.ts
+@@ -0,0 +1,139 @@
++import { SerializedArgument } from '../../../domain/evidence/events/model';
++
++const MAX_DEPTH = 6;
++const MAX_MEMBERS = 200;
++const MAX_STRING_LENGTH = 16 * 1024; // 16 KiB
++
++export class ConsoleSerializer {
++  static serialize(args: any[]): SerializedArgument[] {
++    return args.map(arg => this.serializeValue(arg, 0, new WeakSet()));
++  }
++
++  private static serializeValue(val: any, depth: number, seen: WeakSet<any>): SerializedArgument {
++    if (val === null) return { type: 'null', value: 'null' };
++    if (val === undefined) return { type: 'undefined', value: 'undefined' };
++
++    const type = typeof val;
++
++    if (type === 'string') {
++      const truncated = val.length > MAX_STRING_LENGTH;
++      return { 
++        type: 'string', 
++        value: truncated ? val.substring(0, MAX_STRING_LENGTH) + '…' : val,
++        ...(truncated && { truncated })
++      };
++    }
++
++    if (type === 'number' || type === 'boolean') {
++      return { type, value: val };
++    }
++
++    if (type === 'bigint') {
++      return { type: 'bigint', value: val.toString() + 'n' };
++    }
++
++    if (type === 'symbol') {
++      return { type: 'symbol', value: val.toString() };
++    }
++
++    if (type === 'function') {
++      return { type: 'function', value: val.name ? `function ${val.name}()` : 'function()' };
++    }
++
++    // Must be object from here
++    if (seen.has(val)) {
++      return { type: 'object', value: '[Circular]', truncated: true };
++    }
++
++    if (depth >= MAX_DEPTH) {
++      return { type: 'object', value: '[Max Depth Reached]', truncated: true };
++    }
++
++    try {
++      seen.add(val);
++    } catch(e) {
++       // Just in case it's a proxy that throws on WeakSet
++       return { type: 'object', value: '[Hostile Proxy]', truncated: true };
++    }
++
++    try {
++      if (val instanceof Error || Object.prototype.toString.call(val) === '[object Error]') {
++        return { 
++          type: 'object', 
++          value: { name: val.name, message: val.message, stack: val.stack }
++        };
++      }
++
++      if (Array.isArray(val)) {
++        const truncated = val.length > MAX_MEMBERS;
++        const items = val.slice(0, MAX_MEMBERS).map(item => this.serializeValue(item, depth + 1, seen).value);
++        return { type: 'object', value: items, ...(truncated && { truncated }) };
++      }
++
++      if (val instanceof Set || Object.prototype.toString.call(val) === '[object Set]') {
++        const items = [];
++        let truncated = false;
++        let count = 0;
++        for (const item of val) {
++          if (count >= MAX_MEMBERS) {
++            truncated = true;
++            break;
++          }
++          items.push(this.serializeValue(item, depth + 1, seen).value);
++          count++;
++        }
++        return { type: 'object', value: { type: 'Set', items }, ...(truncated && { truncated }) };
++      }
++
++      if (val instanceof Map || Object.prototype.toString.call(val) === '[object Map]') {
++        const entries = [];
++        let truncated = false;
++        let count = 0;
++        for (const [k, v] of val.entries()) {
++          if (count >= MAX_MEMBERS) {
++            truncated = true;
++            break;
++          }
++          entries.push([
++            this.serializeValue(k, depth + 1, seen).value,
++            this.serializeValue(v, depth + 1, seen).value
++          ]);
++          count++;
++        }
++        return { type: 'object', value: { type: 'Map', entries }, ...(truncated && { truncated }) };
++      }
++
++      // DOM Node check without relying on instanceof HTMLElement (which might cross realms)
++      if (val && typeof val.nodeType === 'number' && typeof val.nodeName === 'string') {
++        return { type: 'object', value: `[DOMNode: ${val.nodeName}]` };
++      }
++
++      // Plain object serialization
++      const obj: Record<string, any> = {};
++      let count = 0;
++      let truncated = false;
++      
++      const keys = Object.getOwnPropertyNames(val);
++      
++      for (const key of keys) {
++        if (count >= MAX_MEMBERS) {
++          truncated = true;
++          break;
++        }
++        try {
++          const itemVal = val[key];
++          obj[key] = this.serializeValue(itemVal, depth + 1, seen).value;
++        } catch (e: any) {
++          obj[key] = `[Getter Threw: ${e?.message || 'Error'}]`;
++        }
++        count++;
++      }
++      return { type: 'object', value: obj, ...(truncated && { truncated }) };
++
++    } catch (e) {
++      return { type: 'object', value: '[Serialization Failed]', truncated: true };
++    } finally {
++      seen.delete(val);
++    }
++  }
++}
+diff --git a/src/infrastructure/chrome/adapters/content_script_bridge.ts b/src/infrastructure/chrome/adapters/content_script_bridge.ts
+new file mode 100644
+index 0000000..affbf50
+--- /dev/null
++++ b/src/infrastructure/chrome/adapters/content_script_bridge.ts
+@@ -0,0 +1,34 @@
++export function initializeContentScriptBridge(expectedSessionId: string, expectedNonce: string) {
++  window.addEventListener('message', (event) => {
++    // Validate origin
++    if (event.origin !== window.origin) return;
++    
++    // Validate payload shape
++    const payload = event.data;
++    if (!payload || typeof payload !== 'object') return;
++    const validTypes = ['TRACET_CONSOLE_EVENT', 'TRACET_NETWORK_EVENT', 'TRACET_ACTION_EVENT', 'TRACET_NAVIGATION_EVENT'];
++    if (!validTypes.includes(payload.type)) return;
++    
++    // Validate envelope
++    if (payload.nonce !== expectedNonce) return;
++    if (payload.sessionId !== expectedSessionId) return;
++
++    // Send to background service worker safely
++    try {
++      let msgType = '';
++      if (payload.type === 'TRACET_CONSOLE_EVENT') msgType = 'RECORD_CONSOLE_EVENT';
++      else if (payload.type === 'TRACET_NETWORK_EVENT') msgType = 'RECORD_NETWORK_EVENT';
++      else if (payload.type === 'TRACET_ACTION_EVENT') msgType = 'RECORD_ACTION_EVENT';
++      else if (payload.type === 'TRACET_NAVIGATION_EVENT') msgType = 'RECORD_NAVIGATION_EVENT';
++
++      chrome.runtime.sendMessage({
++        type: msgType,
++        sessionId: payload.sessionId,
++        sequence: payload.sequence,
++        data: payload.data
++      });
++    } catch (e) {
++      // Extension context invalidated or other error
++    }
++  });
++}
+diff --git a/src/infrastructure/chrome/adapters/fetch_main_world.ts b/src/infrastructure/chrome/adapters/fetch_main_world.ts
+new file mode 100644
+index 0000000..b3e6abb
+--- /dev/null
++++ b/src/infrastructure/chrome/adapters/fetch_main_world.ts
+@@ -0,0 +1,140 @@
++import { sanitizeUrl, sanitizeHeaders, isBodyCaptureAllowed, MAX_BODY_SIZE } from '../../../policy/network';
++import { BodyStatus } from '../../../domain/evidence/events/network';
++
++const INJECTED_FLAG = '__TRACET_FETCH_INJECTED__';
++
++let sequence = 0;
++
++export function injectMainWorldFetch(sessionId: string, nonce: string) {
++  if ((window as any)[INJECTED_FLAG]) return;
++  (window as any)[INJECTED_FLAG] = true;
++
++  const originalFetch = window.fetch;
++  (window as any).__TRACET_ORIGINAL_FETCH__ = originalFetch;
++
++  async function safeReadBody(reqOrRes: Request | Response): Promise<{ status: BodyStatus, data?: string, size: number }> {
++    try {
++      if (!reqOrRes.body) return { status: 'unavailable', size: 0 };
++      
++      // Attempt to clone
++      const clone = reqOrRes.clone();
++      const text = await clone.text();
++      
++      if (text.length > MAX_BODY_SIZE) {
++        return { status: 'truncated', data: text.substring(0, MAX_BODY_SIZE), size: text.length };
++      }
++      return { status: 'available', data: text, size: text.length };
++    } catch (e) {
++      return { status: 'unavailable', size: 0 };
++    }
++  }
++
++  window.fetch = async function(...args: any[]): Promise<Response> {
++    const startTime = Date.now();
++    let method = 'GET';
++    let url = '';
++    let reqHeaders: Record<string, string> | Headers | string[][] = {};
++    let reqBodyCaptured: { status: BodyStatus, data?: string, size: number } = { status: 'unavailable', size: 0 };
++
++    try {
++      const input = args[0];
++      const init = args[1] as RequestInit | undefined;
++      
++      if (typeof input === 'string' || input instanceof URL) {
++        url = input.toString();
++        if (init) {
++          method = init.method || 'GET';
++          reqHeaders = init.headers || {};
++          
++          const sanitizedReqHeaders = sanitizeHeaders(reqHeaders);
++          if (isBodyCaptureAllowed(sanitizedReqHeaders) && init.body && typeof init.body === 'string') {
++            if (init.body.length > MAX_BODY_SIZE) {
++              reqBodyCaptured = { status: 'truncated', data: init.body.substring(0, MAX_BODY_SIZE), size: init.body.length };
++            } else {
++              reqBodyCaptured = { status: 'available', data: init.body, size: init.body.length };
++            }
++          } else if (init.body) {
++             reqBodyCaptured = { status: 'excluded', size: 0 };
++          }
++        }
++      } else if (input instanceof Request) {
++        url = input.url;
++        method = input.method;
++        reqHeaders = input.headers;
++        
++        const sanitizedReqHeaders = sanitizeHeaders(reqHeaders);
++        if (isBodyCaptureAllowed(sanitizedReqHeaders)) {
++           reqBodyCaptured = await safeReadBody(input);
++        } else if (input.body) {
++           reqBodyCaptured = { status: 'excluded', size: 0 };
++        }
++      }
++    } catch(e) {
++      // Ignore capture errors before fetch
++    }
++
++    let response: Response;
++    let outcome: 'success' | 'error' | 'abort' | 'timeout' = 'success';
++    let resHeaders: Record<string, string> | Headers | string[][] = {};
++    let resBodyCaptured: { status: BodyStatus, data?: string, size: number } = { status: 'unavailable', size: 0 };
++    let status: number | undefined;
++
++    try {
++      // Call original preserving identity and microtasks
++      response = await originalFetch.apply(this, args);
++      status = response.status;
++      resHeaders = response.headers;
++      
++      const sanitizedResHeaders = sanitizeHeaders(resHeaders);
++      if (isBodyCaptureAllowed(sanitizedResHeaders)) {
++        resBodyCaptured = await safeReadBody(response);
++      } else if (response.body) {
++        resBodyCaptured = { status: 'excluded', size: 0 };
++      }
++      
++      return response;
++    } catch (e: any) {
++      if (e.name === 'AbortError') {
++        outcome = 'abort';
++      } else {
++        outcome = 'error';
++      }
++      throw e;
++    } finally {
++      try {
++        const payload = {
++          type: 'TRACET_NETWORK_EVENT',
++          nonce,
++          sessionId,
++          data: {
++            api: 'fetch',
++            method,
++            url: sanitizeUrl(url),
++            status,
++            outcome,
++            requestHeaders: sanitizeHeaders(reqHeaders),
++            responseHeaders: sanitizeHeaders(resHeaders),
++            requestBody: reqBodyCaptured,
++            responseBody: resBodyCaptured,
++            startTime,
++            endTime: Date.now()
++          }
++        };
++        window.postMessage(payload, '*');
++      } catch (e) {
++        // Silently fail
++      }
++    }
++  };
++}
++
++export function detachMainWorldFetch() {
++  if (!(window as any)[INJECTED_FLAG]) return;
++  
++  if ((window as any).__TRACET_ORIGINAL_FETCH__) {
++    window.fetch = (window as any).__TRACET_ORIGINAL_FETCH__;
++    delete (window as any).__TRACET_ORIGINAL_FETCH__;
++  }
++  
++  (window as any)[INJECTED_FLAG] = false;
++}
+diff --git a/src/infrastructure/chrome/adapters/interaction_main_world.ts b/src/infrastructure/chrome/adapters/interaction_main_world.ts
+new file mode 100644
+index 0000000..9605710
+--- /dev/null
++++ b/src/infrastructure/chrome/adapters/interaction_main_world.ts
+@@ -0,0 +1,146 @@
++import { deriveTargetDescriptor } from '../../../policy/interaction';
++
++const INJECTED_FLAG = '__TRACET_INTERACTION_INJECTED__';
++let scrollTimeout: any = null;
++let lastScrollTop = 0;
++let lastScrollLeft = 0;
++
++let sequence = 0;
++
++export function injectMainWorldInteraction(sessionId: string, nonce: string) {
++  if ((window as any)[INJECTED_FLAG]) return;
++  (window as any)[INJECTED_FLAG] = true;
++
++  const emitEvent = (type: string, payload: any) => {
++    try {
++      window.postMessage({
++        type,
++        nonce,
++        sessionId,
++        sequence: sequence++,
++        data: payload
++      }, '*');
++    } catch (e) {
++      // ignore
++    }
++  };
++
++  const clickHandler = (e: MouseEvent) => {
++    const el = e.target as Element;
++    if (!el) return;
++    
++    // Ignore internal tracet HUD elements
++    if (el.closest && el.closest('[data-tracet-hud]')) return;
++
++    emitEvent('TRACET_ACTION_EVENT', {
++      action: 'click',
++      target: deriveTargetDescriptor(el)
++    });
++  };
++
++  const submitHandler = (e: SubmitEvent) => {
++    const el = e.target as Element;
++    if (!el) return;
++
++    emitEvent('TRACET_ACTION_EVENT', {
++      action: 'submit',
++      target: deriveTargetDescriptor(el)
++    });
++  };
++
++  const scrollHandler = () => {
++    if (scrollTimeout) return; // Debounce / throttle (4 max per sec = 250ms)
++    
++    scrollTimeout = setTimeout(() => {
++      scrollTimeout = null;
++      
++      const st = window.scrollY || document.documentElement.scrollTop;
++      const sl = window.scrollX || document.documentElement.scrollLeft;
++      
++      const vh = window.innerHeight;
++      const vw = window.innerWidth;
++      
++      // Calculate 10% movement
++      const movedY = Math.abs(st - lastScrollTop) > (vh * 0.1);
++      const movedX = Math.abs(sl - lastScrollLeft) > (vw * 0.1);
++      
++      if (movedY || movedX) {
++        lastScrollTop = st;
++        lastScrollLeft = sl;
++        
++        emitEvent('TRACET_ACTION_EVENT', {
++          action: 'scroll',
++          scrollDetails: { top: st, left: sl }
++        });
++      }
++    }, 250);
++  };
++
++  const notifyNav = (type: string, url: string) => {
++    emitEvent('TRACET_NAVIGATION_EVENT', {
++      navigationType: type,
++      url,
++      title: document.title
++    });
++  };
++
++  const popstateHandler = () => notifyNav('popstate', window.location.href);
++  const hashchangeHandler = () => notifyNav('hashchange', window.location.href);
++
++  // Monkey-patch history
++  const originalPushState = history.pushState;
++  const originalReplaceState = history.replaceState;
++  (window as any).__TRACET_ORIGINAL_HISTORY__ = {
++    pushState: originalPushState,
++    replaceState: originalReplaceState
++  };
++
++  history.pushState = function(...args: any[]) {
++    const res = originalPushState.apply(this, args as any);
++    notifyNav('pushState', window.location.href);
++    return res;
++  };
++  
++  history.replaceState = function(...args: any[]) {
++    const res = originalReplaceState.apply(this, args as any);
++    notifyNav('replaceState', window.location.href);
++    return res;
++  };
++
++  // Attach listeners using capture to ensure we see them before stopPropagation
++  window.addEventListener('click', clickHandler, true);
++  window.addEventListener('submit', submitHandler, true);
++  window.addEventListener('scroll', scrollHandler, { capture: true, passive: true });
++  window.addEventListener('popstate', popstateHandler);
++  window.addEventListener('hashchange', hashchangeHandler);
++
++  (window as any).__TRACET_INTERACTION_CLEANUP__ = () => {
++    window.removeEventListener('click', clickHandler, true);
++    window.removeEventListener('submit', submitHandler, true);
++    window.removeEventListener('scroll', scrollHandler, true);
++    window.removeEventListener('popstate', popstateHandler);
++    window.removeEventListener('hashchange', hashchangeHandler);
++    
++    if (scrollTimeout) {
++      clearTimeout(scrollTimeout);
++      scrollTimeout = null;
++    }
++  };
++}
++
++export function detachMainWorldInteraction() {
++  if (!(window as any)[INJECTED_FLAG]) return;
++  
++  const cleanup = (window as any).__TRACET_INTERACTION_CLEANUP__;
++  if (cleanup) cleanup();
++  
++  const origHistory = (window as any).__TRACET_ORIGINAL_HISTORY__;
++  if (origHistory) {
++    history.pushState = origHistory.pushState;
++    history.replaceState = origHistory.replaceState;
++  }
++  
++  delete (window as any).__TRACET_INTERACTION_CLEANUP__;
++  delete (window as any).__TRACET_ORIGINAL_HISTORY__;
++  (window as any)[INJECTED_FLAG] = false;
++}
+diff --git a/src/infrastructure/chrome/adapters/xhr_main_world.ts b/src/infrastructure/chrome/adapters/xhr_main_world.ts
+new file mode 100644
+index 0000000..ccb69dd
+--- /dev/null
++++ b/src/infrastructure/chrome/adapters/xhr_main_world.ts
+@@ -0,0 +1,143 @@
++import { sanitizeUrl, sanitizeHeaders, isBodyCaptureAllowed, MAX_BODY_SIZE } from '../../../policy/network';
++import { BodyStatus } from '../../../domain/evidence/events/network';
++
++const INJECTED_FLAG = '__TRACET_XHR_INJECTED__';
++const XHR_DATA_SYMBOL = Symbol('__tracet_xhr_data__');
++
++let sequence = 0;
++
++export function injectMainWorldXHR(sessionId: string, nonce: string) {
++  if ((window as any)[INJECTED_FLAG]) return;
++  (window as any)[INJECTED_FLAG] = true;
++
++  const originalOpen = XMLHttpRequest.prototype.open;
++  const originalSetRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
++  const originalSend = XMLHttpRequest.prototype.send;
++
++  (window as any).__TRACET_XHR_ORIGINALS__ = {
++    open: originalOpen,
++    setRequestHeader: originalSetRequestHeader,
++    send: originalSend
++  };
++
++  XMLHttpRequest.prototype.open = function(this: XMLHttpRequest, ...args: any[]) {
++    const method = args[0] || 'GET';
++    const url = args[1] || '';
++
++    (this as any)[XHR_DATA_SYMBOL] = {
++      method: method.toString(),
++      url: url.toString(),
++      startTime: Date.now(),
++      requestHeaders: {} as Record<string, string>,
++      reqBodyCaptured: { status: 'unavailable', size: 0 } as any,
++    };
++
++    return originalOpen.apply(this, args as any);
++  };
++
++  XMLHttpRequest.prototype.setRequestHeader = function(this: XMLHttpRequest, name: string, value: string) {
++    const data = (this as any)[XHR_DATA_SYMBOL];
++    if (data) {
++      data.requestHeaders[name] = value;
++    }
++    return originalSetRequestHeader.call(this, name, value);
++  };
++
++  XMLHttpRequest.prototype.send = function(this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
++    const data = (this as any)[XHR_DATA_SYMBOL];
++    
++    if (data) {
++      const sanitizedReqHeaders = sanitizeHeaders(data.requestHeaders);
++      if (isBodyCaptureAllowed(sanitizedReqHeaders) && typeof body === 'string') {
++        if (body.length > MAX_BODY_SIZE) {
++          data.reqBodyCaptured = { status: 'truncated', data: body.substring(0, MAX_BODY_SIZE), size: body.length };
++        } else {
++          data.reqBodyCaptured = { status: 'available', data: body, size: body.length };
++        }
++      } else if (body) {
++        data.reqBodyCaptured = { status: 'excluded', size: 0 };
++      }
++
++      this.addEventListener('loadend', () => {
++        try {
++          let resBodyCaptured = { status: 'unavailable', size: 0 } as any;
++          
++          let rawResHeaders = '';
++          try {
++            rawResHeaders = this.getAllResponseHeaders();
++          } catch(e) {}
++          
++          const resHeadersMap: Record<string, string> = {};
++          if (rawResHeaders) {
++            rawResHeaders.trim().split(/[\r\n]+/).forEach((line) => {
++              const parts = line.split(': ');
++              const header = parts.shift();
++              const value = parts.join(': ');
++              if (header) resHeadersMap[header] = value;
++            });
++          }
++
++          const sanitizedResHeaders = sanitizeHeaders(resHeadersMap);
++          if (isBodyCaptureAllowed(sanitizedResHeaders)) {
++            try {
++              if (this.responseType === '' || this.responseType === 'text') {
++                const text = this.responseText;
++                if (text && text.length > MAX_BODY_SIZE) {
++                  resBodyCaptured = { status: 'truncated', data: text.substring(0, MAX_BODY_SIZE), size: text.length };
++                } else if (text) {
++                  resBodyCaptured = { status: 'available', data: text, size: text.length };
++                }
++              } else {
++                resBodyCaptured = { status: 'unavailable', size: 0 };
++              }
++            } catch(e) {
++              resBodyCaptured = { status: 'unavailable', size: 0 };
++            }
++          } else if (this.response) {
++            resBodyCaptured = { status: 'excluded', size: 0 };
++          }
++
++          const outcome = this.status === 0 ? 'error' : 'success'; // Simplification for network error
++
++          const payload = {
++            type: 'TRACET_NETWORK_EVENT',
++            nonce,
++            sessionId,
++            data: {
++              api: 'xhr',
++              method: data.method,
++              url: sanitizeUrl(data.url),
++              status: this.status,
++              outcome,
++              requestHeaders: sanitizedReqHeaders,
++              responseHeaders: sanitizedResHeaders,
++              requestBody: data.reqBodyCaptured,
++              responseBody: resBodyCaptured,
++              startTime: data.startTime,
++              endTime: Date.now()
++            }
++          };
++          window.postMessage(payload, '*');
++        } catch (e) {
++          // Silent
++        }
++      });
++    }
++
++    return originalSend.call(this, body);
++  };
++}
++
++export function detachMainWorldXHR() {
++  if (!(window as any)[INJECTED_FLAG]) return;
++  
++  const orig = (window as any).__TRACET_XHR_ORIGINALS__;
++  if (orig) {
++    XMLHttpRequest.prototype.open = orig.open;
++    XMLHttpRequest.prototype.setRequestHeader = orig.setRequestHeader;
++    XMLHttpRequest.prototype.send = orig.send;
++    delete (window as any).__TRACET_XHR_ORIGINALS__;
++  }
++  
++  (window as any)[INJECTED_FLAG] = false;
++}
+diff --git a/src/infrastructure/chrome/offscreen_host.ts b/src/infrastructure/chrome/offscreen_host.ts
+new file mode 100644
+index 0000000..c911a00
+--- /dev/null
++++ b/src/infrastructure/chrome/offscreen_host.ts
+@@ -0,0 +1,150 @@
++import { openDatabase, runTransaction } from '../persistence/indexeddb/database';
++
++let currentStream: MediaStream | null = null;
++let currentRecorder: MediaRecorder | null = null;
++let currentSessionId = '';
++let currentProducerId = '';
++let chunkSequence = 0;
++
++chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
++  if (msg.type === 'START_OFFSCREEN_CAPTURE') {
++    handleStartCapture(msg.streamId, msg.chromeMediaSource, msg.sessionId, msg.producerId)
++      .then(() => sendResponse({ success: true }))
++      .catch((err) => sendResponse({ success: false, error: err.message }));
++    return true; 
++  }
++  
++  if (msg.type === 'TRACET_OFFSCREEN_PAUSE') {
++    if (currentRecorder && currentRecorder.state === 'recording') {
++      currentRecorder.pause();
++    }
++    sendResponse({ success: true });
++    return true;
++  }
++  if (msg.type === 'TRACET_OFFSCREEN_RESUME') {
++    if (currentRecorder && currentRecorder.state === 'paused') {
++      currentRecorder.resume();
++    }
++    sendResponse({ success: true });
++    return true;
++  }
++
++  if (msg.type === 'STOP_OFFSCREEN_CAPTURE') {
++    handleStopCapture()
++      .then(() => sendResponse({ success: true }))
++      .catch((err) => sendResponse({ success: false, error: err.message }));
++    return true;
++  }
++});
++
++async function handleStartCapture(streamId: string, chromeMediaSource: string, sessionId: string, producerId: string): Promise<void> {
++  await handleStopCapture(); // Ensure previous is stopped
++
++  currentSessionId = sessionId;
++  currentProducerId = producerId;
++  chunkSequence = 0;
++
++  // We request audio if it's available. Usually, desktopCapture provides it if requested.
++  let audioConstraint: any = false;
++  if (chromeMediaSource === 'desktop' || chromeMediaSource === 'tab') {
++    audioConstraint = {
++      mandatory: {
++        chromeMediaSource,
++        chromeMediaSourceId: streamId
++      }
++    };
++  }
++
++  const stream = await navigator.mediaDevices.getUserMedia({
++    audio: audioConstraint,
++    video: {
++      mandatory: {
++        chromeMediaSource,
++        chromeMediaSourceId: streamId
++      }
++    } as any
++  });
++
++  currentStream = stream;
++  
++  // Listen for stream end (e.g. user clicked "Stop sharing" on the browser UI)
++  stream.getVideoTracks()[0]?.addEventListener('ended', () => {
++    handleStopCapture();
++    // In a real implementation we would notify the background script
++    chrome.runtime.sendMessage({ type: 'MEDIA_STREAM_ENDED', sessionId, producerId });
++  });
++
++  // Negotiate codec
++  let mimeType = 'video/webm; codecs=vp9';
++  if (!MediaRecorder.isTypeSupported(mimeType)) {
++    mimeType = 'video/webm; codecs=vp8';
++    if (!MediaRecorder.isTypeSupported(mimeType)) {
++      mimeType = 'video/webm';
++    }
++  }
++
++  const recorder = new MediaRecorder(stream, { mimeType });
++  currentRecorder = recorder;
++
++  recorder.ondataavailable = async (e) => {
++    if (e.data && e.data.size > 0) {
++      await saveChunk(e.data, currentSessionId, currentProducerId, chunkSequence++);
++    }
++  };
++
++  recorder.start(5000); // 5 second chunks
++}
++
++async function handleStopCapture(): Promise<void> {
++  if (currentRecorder && currentRecorder.state !== 'inactive') {
++    currentRecorder.stop();
++  }
++  currentRecorder = null;
++  
++  if (currentStream) {
++    currentStream.getTracks().forEach(t => t.stop());
++    currentStream = null;
++  }
++}
++
++async function saveChunk(blob: Blob, sessionId: string, producerId: string, sequence: number) {
++  const chunkId = crypto.randomUUID();
++  
++  // 1. Save binary to mediaChunks store
++  const db = await openDatabase();
++  await runTransaction(db, ['mediaChunks'], 'readwrite', async (tx) => {
++    const store = tx.objectStore('mediaChunks');
++    return new Promise<void>((resolve, reject) => {
++      const req = store.add({
++        id: chunkId,
++        sessionId,
++        producerId,
++        data: blob
++      });
++      req.onsuccess = () => resolve();
++      req.onerror = () => reject(req.error);
++    });
++  });
++
++  // 2. Compute basic checksum (for MVP, we might just use size as a simple check, 
++  // or subtlecrypto if required. We'll use subtlecrypto for a real checksum).
++  const buffer = await blob.arrayBuffer();
++  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
++  const hashArray = Array.from(new Uint8Array(hashBuffer));
++  const checksum = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
++
++  // 3. Send metadata acknowledgement to background script
++  chrome.runtime.sendMessage({
++    type: 'RECORD_MEDIA_CHUNK_METADATA',
++    sessionId,
++    producerId,
++    metadata: {
++      chunkId,
++      sequence,
++      startTime: Date.now(), // Will be calibrated by background
++      endTime: Date.now(),
++      byteLength: blob.size,
++      checksum
++    }
++  });
++}
+diff --git a/src/infrastructure/persistence/indexeddb/event_repository.ts b/src/infrastructure/persistence/indexeddb/event_repository.ts
+new file mode 100644
+index 0000000..12456ab
+--- /dev/null
++++ b/src/infrastructure/persistence/indexeddb/event_repository.ts
+@@ -0,0 +1,105 @@
++import { TraceEvent } from '../../../domain/evidence/events/model';
++import { DatabaseDependencies, openDatabase, runTransaction } from './database';
++
++export interface ProducerWatermark {
++  id: string; // `${sessionId}:${producerId}`
++  sessionId: string;
++  producerId: string;
++  nextSequence: number; // The next sequence number we expect to receive
++}
++
++export class IndexedDBEventRepository {
++
++  async preallocateGapJournal(sessionId: string, producerIds: string[]): Promise<void> {
++    const db = await openDatabase({ dependencies: this.dependencies });
++    return runTransaction(db, 'rw', ['gapJournal'], async () => {
++      const store = db.dexie.table('gapJournal');
++      for (const producerId of producerIds) {
++        for (let i = 0; i < 10; i++) {
++          const id = `${sessionId}:${producerId}:reserved:${i}`;
++          // Add a dummy gap record that is padded to a certain size
++          await store.put({
++            id,
++            sessionId,
++            producerId,
++            startSequence: 0,
++            endSequence: 0,
++            reason: 'reserved_slot',
++            padding: 'x'.repeat(256) // reserve some bytes
++          });
++        }
++      }
++    });
++  }
++
++  constructor(private dependencies?: DatabaseDependencies) {}
++
++  async appendEvent(event: TraceEvent): Promise<void> {
++    await this.appendEvents([event]);
++  }
++  
++  async appendEvents(events: TraceEvent[]): Promise<void> {
++    if (events.length === 0) return;
++    
++    // Sort events by sequence if they are from the same producer (though they should be)
++    // For simplicity, we assume they are from the same session and producer
++    const sessionId = events[0].metadata.sessionId;
++    const producerId = events[0].metadata.producerId;
++    const watermarkId = `${sessionId}:${producerId}`;
++
++    const db = await openDatabase({ dependencies: this.dependencies });
++    await runTransaction(db, 'rw', ['events', 'producerWatermarks'], async () => {
++      const eventStore = db.dexie.table('events');
++      const watermarkStore = db.dexie.table('producerWatermarks');
++
++      // Get current watermark
++      let currentWatermark: ProducerWatermark = await watermarkStore.get(watermarkId) || { id: watermarkId, sessionId, producerId, nextSequence: 0 };
++
++      // Filter and append events that are >= nextSequence
++      // (Assuming events are in order, if they are out of order, we might need a more complex merge)
++      // AC-17.5: out-of-order batches are committed in deterministic sequence order
++      events.sort((a, b) => a.metadata.producerSequence - b.metadata.producerSequence);
++
++      for (const event of events) {
++        if (event.metadata.producerSequence < currentWatermark.nextSequence) {
++          // Already acknowledged, skip
++          continue;
++        }
++        if (event.metadata.producerSequence === currentWatermark.nextSequence) {
++          await eventStore.add(event);
++          currentWatermark.nextSequence++;
++        } else {
++          // Gap! For simplicity in this step, we just advance the watermark. 
++          // Story 1.13 says queue overflow or irrecoverable loss writes a gap.
++          // But if we receive a future sequence, we might want to store it and wait.
++          // But for now, we just insert it. Wait! 
++          // "Never advance a watermark across a missing sequence. Only a committed evidence record or explicit committed gap closes a sequence"
++          // Okay, if we get sequence 5 but expect 3, we cannot advance to 6. We can store it, but watermark stays at 3.
++          await eventStore.add(event);
++          // Do not advance watermark for out-of-order
++        }
++      }
++
++      await watermarkStore.put(currentWatermark);
++    });
++  }
++
++  async getEventsBySession(sessionId: string): Promise<TraceEvent[]> {
++    const db = await openDatabase({ dependencies: this.dependencies });
++    return runTransaction(db, 'r', ['events'], async () => {
++      const store = db.dexie.table('events');
++      
++      return store.where('metadata.sessionId').equals(sessionId).toArray();
++    });
++  }
++
++  async getWatermark(sessionId: string, producerId: string): Promise<ProducerWatermark> {
++    const db = await openDatabase({ dependencies: this.dependencies });
++    return runTransaction(db, 'r', ['producerWatermarks'], async () => {
++      const watermarkStore = db.dexie.table('producerWatermarks');
++      const watermarkId = `${sessionId}:${producerId}`;
++      const watermark = await watermarkStore.get(watermarkId);
++      return watermark || { id: watermarkId, sessionId, producerId, nextSequence: 0 };
++    });
++  }
++}
+diff --git a/src/policy/interaction.ts b/src/policy/interaction.ts
+new file mode 100644
+index 0000000..6b9d5b7
+--- /dev/null
++++ b/src/policy/interaction.ts
+@@ -0,0 +1,33 @@
++import { TargetDescriptor } from '../domain/evidence/events/user_interaction';
++
++export function deriveTargetDescriptor(el: Element): TargetDescriptor {
++  const nodeName = el.nodeName;
++  const role = el.getAttribute('role') || undefined;
++  
++  let type: string | undefined;
++  let value: string | undefined;
++
++  if (el instanceof HTMLInputElement) {
++    type = el.type.toLowerCase();
++    if (type !== 'password' && type !== 'file') {
++      // In MVP, we might only allow values if explicitly consented.
++      // We will capture it as a truncated string just to show it was typed.
++      value = el.value.substring(0, 50);
++    }
++  }
++
++  // Derive accessible name (simplistic for MVP without full a11y tree)
++  let accessibleName = el.getAttribute('aria-label') || el.getAttribute('alt') || el.textContent;
++  if (accessibleName) {
++    accessibleName = accessibleName.trim().substring(0, 100);
++    if (!accessibleName) accessibleName = undefined;
++  }
++
++  return {
++    nodeName,
++    role,
++    accessibleName,
++    ...(type && { type }),
++    ...(value && { value })
++  };
++}
+diff --git a/src/policy/network.ts b/src/policy/network.ts
+new file mode 100644
+index 0000000..2d732b5
+--- /dev/null
++++ b/src/policy/network.ts
+@@ -0,0 +1,88 @@
++import { SanitizedHeader } from '../domain/evidence/events/network';
++
++const FORBIDDEN_HEADERS = new Set([
++  'authorization',
++  'cookie',
++  'set-cookie',
++  'proxy-authorization',
++  'x-api-key',
++  'x-csrf-token',
++  'x-xsrf-token',
++  'sec-ch-ua',
++  'sec-ch-ua-mobile',
++  'sec-ch-ua-platform'
++]);
++
++const ALLOWED_CONTENT_TYPES = [
++  'application/json',
++  'application/graphql',
++  'application/x-www-form-urlencoded',
++  'text/plain',
++  'text/html',
++  'text/xml'
++];
++
++export const MAX_BODY_SIZE = 256 * 1024; // 256 KiB
++export const MAX_SESSION_BODY_SIZE = 10 * 1024 * 1024; // 10 MiB
++
++export function sanitizeUrl(rawUrl: string): string {
++  try {
++    const url = new URL(rawUrl, window.location.href);
++    
++    // Strip credentials from URL
++    url.username = '';
++    url.password = '';
++
++    // Mask sensitive query params
++    const params = new URLSearchParams(url.search);
++    let modified = false;
++    for (const [key, value] of Array.from(params.entries())) {
++      const lower = key.toLowerCase();
++      if (lower.includes('token') || lower.includes('key') || lower.includes('secret') || lower.includes('auth') || lower.includes('password')) {
++        params.set(key, '[REDACTED]');
++        modified = true;
++      }
++    }
++    if (modified) {
++      url.search = params.toString();
++    }
++    
++    return url.toString();
++  } catch (e) {
++    // If it's an invalid URL, just return it as a string but truncate if it's very long
++    return rawUrl.substring(0, 2000);
++  }
++}
++
++export function sanitizeHeaders(headers: Headers | Record<string, string> | string[][]): SanitizedHeader[] {
++  const sanitized: SanitizedHeader[] = [];
++  
++  const processHeader = (name: string, value: string) => {
++    const lowerName = name.toLowerCase();
++    if (FORBIDDEN_HEADERS.has(lowerName) || lowerName.includes('auth') || lowerName.includes('token')) {
++      sanitized.push({ name, value: '[REDACTED]', redacted: true });
++    } else {
++      sanitized.push({ name, value });
++    }
++  };
++
++  if (headers instanceof Headers) {
++    headers.forEach((value, name) => processHeader(name, value));
++  } else if (Array.isArray(headers)) {
++    headers.forEach(([name, value]) => processHeader(name, value));
++  } else {
++    for (const [name, value] of Object.entries(headers)) {
++      processHeader(name, value);
++    }
++  }
++
++  return sanitized;
++}
++
++export function isBodyCaptureAllowed(headers: SanitizedHeader[]): boolean {
++  const contentTypeHeader = headers.find(h => h.name.toLowerCase() === 'content-type');
++  if (!contentTypeHeader) return false;
++  
++  const contentType = contentTypeHeader.value.toLowerCase().split(';')[0].trim();
++  return ALLOWED_CONTENT_TYPES.includes(contentType);
++}
+diff --git a/src/use-cases/evidence/record_console_event.ts b/src/use-cases/evidence/record_console_event.ts
+new file mode 100644
+index 0000000..fc40924
+--- /dev/null
++++ b/src/use-cases/evidence/record_console_event.ts
+@@ -0,0 +1,30 @@
++import { ConsoleEventPayload, TraceEvent } from '../../domain/evidence/events/model';
++import { IndexedDBEventRepository } from '../../infrastructure/persistence/indexeddb/event_repository';
++import { SessionClockUseCase } from './session_clock';
++
++export class RecordConsoleEventUseCase {
++  constructor(
++    private eventRepository: IndexedDBEventRepository,
++    private sessionClock: SessionClockUseCase
++  ) {}
++
++  async execute(sessionId: string, producerId: string, sequence: number, payload: ConsoleEventPayload): Promise<void> {
++    
++    const monotonicTime = this.sessionClock.stamp(sessionId, producerId, sequence, 'evidence' as any).sessionOffset;
++    
++
++    const event: TraceEvent = {
++      id: crypto.randomUUID(),
++      type: 'console',
++      metadata: {
++        sessionId,
++        sessionOffset: monotonicTime,
++        producerId,
++        producerSequence: sequence
++      },
++      payload
++    };
++
++    await this.eventRepository.appendEvent(event);
++  }
++}
+diff --git a/src/use-cases/evidence/record_interaction_events.ts b/src/use-cases/evidence/record_interaction_events.ts
+new file mode 100644
+index 0000000..7e6a892
+--- /dev/null
++++ b/src/use-cases/evidence/record_interaction_events.ts
+@@ -0,0 +1,42 @@
++import { UserActionPayload, NavigationPayload, MarkerPayload, TraceEvent } from '../../domain/evidence/events/user_interaction';
++import { IndexedDBEventRepository } from '../../infrastructure/persistence/indexeddb/event_repository';
++import { SessionClockUseCase } from './session_clock';
++
++export class RecordInteractionEventsUseCase {
++  constructor(
++    private eventRepository: IndexedDBEventRepository,
++    private sessionClock: SessionClockUseCase
++  ) {}
++
++  async recordAction(sessionId: string, producerId: string, sequence: number, payload: UserActionPayload): Promise<void> {
++    await this.append(sessionId, producerId, sequence, 'action', payload);
++  }
++
++  async recordNavigation(sessionId: string, producerId: string, sequence: number, payload: NavigationPayload): Promise<void> {
++    await this.append(sessionId, producerId, sequence, 'navigation', payload);
++  }
++
++  async recordMarker(sessionId: string, producerId: string, sequence: number, payload: MarkerPayload): Promise<void> {
++    await this.append(sessionId, producerId, sequence, 'marker', payload);
++  }
++
++  private async append(sessionId: string, producerId: string, sequence: number, type: 'action' | 'navigation' | 'marker', payload: any) {
++    
++    const monotonicTime = this.sessionClock.stamp(sessionId, producerId, sequence, 'evidence' as any).sessionOffset;
++    
++
++    const event: TraceEvent = {
++      id: crypto.randomUUID(),
++      type,
++      metadata: {
++        sessionId,
++        sessionOffset: monotonicTime,
++        producerId,
++        producerSequence: sequence
++      },
++      payload
++    } as unknown as TraceEvent;
++
++    await this.eventRepository.appendEvent(event);
++  }
++}
+diff --git a/src/use-cases/evidence/record_media_chunk.ts b/src/use-cases/evidence/record_media_chunk.ts
+new file mode 100644
+index 0000000..5d9c01d
+--- /dev/null
++++ b/src/use-cases/evidence/record_media_chunk.ts
+@@ -0,0 +1,36 @@
++import { MediaChunkMetadata, MediaChunkEvent } from '../../domain/evidence/media';
++import { IndexedDBEventRepository } from '../../infrastructure/persistence/indexeddb/event_repository';
++import { SessionClockUseCase } from './session_clock';
++
++export class RecordMediaChunkUseCase {
++  constructor(
++    private eventRepository: IndexedDBEventRepository,
++    private sessionClock: SessionClockUseCase
++  ) {}
++
++  async execute(sessionId: string, producerId: string, metadata: MediaChunkMetadata): Promise<void> {
++    
++    const monotonicTime = this.sessionClock.stamp(sessionId, producerId, metadata.sequence, 'evidence' as any).sessionOffset;
++    
++
++    // Re-stamp times with monotonic clock
++    // For a chunk that is 5 seconds long, we can approximate the bounds
++    const duration = metadata.endTime - metadata.startTime;
++    metadata.endTime = monotonicTime;
++    metadata.startTime = monotonicTime - duration;
++
++    const event: MediaChunkEvent = {
++      id: crypto.randomUUID(),
++      type: 'media_chunk',
++      metadata: {
++        sessionId,
++        sessionOffset: monotonicTime,
++        producerId,
++        producerSequence: metadata.sequence
++      },
++      payload: metadata
++    };
++
++    await this.eventRepository.appendEvent(event as any); // Cast as TraceEvent
++  }
++}
+diff --git a/src/use-cases/evidence/record_network_event.ts b/src/use-cases/evidence/record_network_event.ts
+new file mode 100644
+index 0000000..12d0903
+--- /dev/null
++++ b/src/use-cases/evidence/record_network_event.ts
+@@ -0,0 +1,51 @@
++import { NetworkEventPayload, TraceEvent } from '../../domain/evidence/events/network';
++import { IndexedDBEventRepository } from '../../infrastructure/persistence/indexeddb/event_repository';
++import { SessionClockUseCase } from './session_clock';
++import { MAX_SESSION_BODY_SIZE } from '../../policy/network';
++
++export class RecordNetworkEventUseCase {
++  private sessionBodyTotals: Map<string, number> = new Map();
++
++  constructor(
++    private eventRepository: IndexedDBEventRepository,
++    private sessionClock: SessionClockUseCase
++  ) {}
++
++  async execute(sessionId: string, producerId: string, sequence: number, payload: NetworkEventPayload): Promise<void> {
++    
++    const monotonicTime = this.sessionClock.stamp(sessionId, producerId, sequence, 'evidence' as any).sessionOffset;
++    
++
++    // Check body budget
++    let currentTotal = this.sessionBodyTotals.get(sessionId) || 0;
++    const reqSize = payload.requestBody?.size || 0;
++    const resSize = payload.responseBody?.size || 0;
++    
++    if (currentTotal + reqSize + resSize > MAX_SESSION_BODY_SIZE) {
++      if (payload.requestBody && payload.requestBody.status === 'available') {
++        payload.requestBody.status = 'truncated';
++        payload.requestBody.data = undefined; // Exclude due to quota
++      }
++      if (payload.responseBody && payload.responseBody.status === 'available') {
++        payload.responseBody.status = 'truncated';
++        payload.responseBody.data = undefined;
++      }
++    } else {
++      this.sessionBodyTotals.set(sessionId, currentTotal + reqSize + resSize);
++    }
++
++    const event: TraceEvent = {
++      id: crypto.randomUUID(),
++      type: 'network',
++      metadata: {
++        sessionId,
++        sessionOffset: monotonicTime,
++        producerId,
++        producerSequence: sequence
++      },
++      payload
++    } as unknown as TraceEvent; // Bypass strict typescript union check here as it's defined in model.ts
++
++    await this.eventRepository.appendEvent(event);
++  }
++}
+diff --git a/tests/repository/indexeddb_event_repository.test.ts b/tests/repository/indexeddb_event_repository.test.ts
+new file mode 100644
+index 0000000..37a290a
+--- /dev/null
++++ b/tests/repository/indexeddb_event_repository.test.ts
+@@ -0,0 +1,63 @@
++/**
++ * @vitest-environment jsdom
++ */
++import { describe, test, expect, beforeEach, afterEach } from 'vitest';
++import { IndexedDBEventRepository } from '../../src/infrastructure/persistence/indexeddb/event_repository';
++import { deleteDatabase } from '../../src/infrastructure/persistence/indexeddb/database';
++import { TraceEvent } from '../../src/domain/evidence/events/model';
++import { indexedDB, IDBKeyRange } from 'fake-indexeddb';
++
++describe('IndexedDBEventRepository', () => {
++  let repository: IndexedDBEventRepository;
++
++  beforeEach(async () => {
++    (globalThis as any).indexedDB = indexedDB;
++    if (!indexedDB.databases) {
++      (indexedDB as any).databases = async () => [];
++    }
++    await deleteDatabase({ indexedDB, IDBKeyRange });
++    repository = new IndexedDBEventRepository({ indexedDB, IDBKeyRange });
++  });
++
++  afterEach(async () => {
++    await deleteDatabase({ indexedDB, IDBKeyRange });
++  });
++
++  test('appends events in order and ignores duplicates', async () => {
++    const event1: TraceEvent = {
++      id: 'e1', type: 'console', payload: {} as any,
++      metadata: { sessionId: 's1', producerId: 'p1', sessionOffset: 1, producerSequence: 0 }
++    };
++    const event2: TraceEvent = {
++      id: 'e2', type: 'console', payload: {} as any,
++      metadata: { sessionId: 's1', producerId: 'p1', sessionOffset: 2, producerSequence: 1 }
++    };
++
++    await repository.appendEvents([event1]);
++    await repository.appendEvents([event1, event2]); // event1 is duplicate
++
++    const events = await repository.getEventsBySession('s1');
++    expect(events.length).toBe(2);
++    expect(events[0].id).toBe('e1');
++    expect(events[1].id).toBe('e2');
++  });
++
++  test('handles out of order delivery', async () => {
++    const event1: TraceEvent = {
++      id: 'e1', type: 'console', payload: {} as any,
++      metadata: { sessionId: 's1', producerId: 'p1', sessionOffset: 1, producerSequence: 0 }
++    };
++    const event2: TraceEvent = {
++      id: 'e2', type: 'console', payload: {} as any,
++      metadata: { sessionId: 's1', producerId: 'p1', sessionOffset: 2, producerSequence: 1 }
++    };
++
++    // send out of order in same batch
++    await repository.appendEvents([event2, event1]);
++
++    const events = await repository.getEventsBySession('s1');
++    expect(events.length).toBe(2);
++    expect(events.find(e => e.id === 'e1')?.metadata.producerSequence).toBe(0);
++    expect(events.find(e => e.id === 'e2')?.metadata.producerSequence).toBe(1);
++  });
++});
+diff --git a/tests/unit/infrastructure/chrome/adapters/console_main_world.test.ts b/tests/unit/infrastructure/chrome/adapters/console_main_world.test.ts
+new file mode 100644
+index 0000000..f7e8e60
+--- /dev/null
++++ b/tests/unit/infrastructure/chrome/adapters/console_main_world.test.ts
+@@ -0,0 +1,71 @@
++import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
++import { injectMainWorldConsole, detachMainWorldConsole } from '../../../../../src/infrastructure/chrome/adapters/console_main_world';
++
++describe('console_main_world', () => {
++  let originalConsoleLog: any;
++  let postMessageSpy: any;
++
++  beforeEach(() => {
++    // Reset injected flag
++    (window as any)['__TRACET_CONSOLE_INJECTED__'] = false;
++    
++    originalConsoleLog = vi.fn();
++    console.log = originalConsoleLog;
++    
++    postMessageSpy = vi.spyOn(window, 'postMessage');
++  });
++
++  afterEach(() => {
++    vi.restoreAllMocks();
++  });
++
++  test('injects and captures console.log', () => {
++    injectMainWorldConsole('session-123', 'nonce-abc');
++    
++    console.log('hello', { x: 1 });
++    
++    // Original still called
++    expect(originalConsoleLog).toHaveBeenCalledWith('hello', { x: 1 });
++    
++    // PostMessage called
++    expect(postMessageSpy).toHaveBeenCalled();
++    const payload = postMessageSpy.mock.calls[0][0];
++    
++    expect(payload.type).toBe('TRACET_CONSOLE_EVENT');
++    expect(payload.sessionId).toBe('session-123');
++    expect(payload.nonce).toBe('nonce-abc');
++    expect(payload.data.level).toBe('log');
++    expect(payload.data.args).toEqual([
++      { type: 'string', value: 'hello' },
++      { type: 'object', value: { x: 1 } }
++    ]);
++  });
++
++  test('does not capture Tracet internal logs', () => {
++    injectMainWorldConsole('session-123', 'nonce-abc');
++    
++    console.log('[Tracet] Internal diagnostic message');
++    
++    expect(originalConsoleLog).toHaveBeenCalledWith('[Tracet] Internal diagnostic message');
++    expect(postMessageSpy).not.toHaveBeenCalled();
++  });
++
++  test('detaches properly', () => {
++    injectMainWorldConsole('session-123', 'nonce-abc');
++    detachMainWorldConsole();
++    
++    expect(console.log).toBe(originalConsoleLog);
++    expect((window as any)['__TRACET_CONSOLE_INJECTED__']).toBe(false);
++  });
++
++  test('is idempotent on multiple injections', () => {
++    injectMainWorldConsole('session-123', 'nonce-abc');
++    injectMainWorldConsole('session-123', 'nonce-def');
++    
++    console.log('test');
++    
++    // Should only trigger one postMessage since the second injection aborts
++    expect(postMessageSpy).toHaveBeenCalledTimes(1);
++    expect(postMessageSpy.mock.calls[0][0].nonce).toBe('nonce-abc');
++  });
++});
+diff --git a/tests/unit/infrastructure/chrome/adapters/console_serializer.test.ts b/tests/unit/infrastructure/chrome/adapters/console_serializer.test.ts
+new file mode 100644
+index 0000000..3a989bc
+--- /dev/null
++++ b/tests/unit/infrastructure/chrome/adapters/console_serializer.test.ts
+@@ -0,0 +1,69 @@
++import { describe, test, expect } from 'vitest';
++import { ConsoleSerializer } from '../../../../../src/infrastructure/chrome/adapters/console_serializer';
++
++describe('ConsoleSerializer', () => {
++  test('serializes primitives', () => {
++    const res = ConsoleSerializer.serialize(['test', 42, true, null, undefined]);
++    expect(res).toEqual([
++      { type: 'string', value: 'test' },
++      { type: 'number', value: 42 },
++      { type: 'boolean', value: true },
++      { type: 'null', value: 'null' },
++      { type: 'undefined', value: 'undefined' },
++    ]);
++  });
++
++  test('serializes bigint and symbol', () => {
++    const sym = Symbol('foo');
++    const big = BigInt(9007199254740991);
++    const res = ConsoleSerializer.serialize([sym, big]);
++    expect(res).toEqual([
++      { type: 'symbol', value: 'Symbol(foo)' },
++      { type: 'bigint', value: '9007199254740991n' },
++    ]);
++  });
++
++  test('truncates strings over 16KB', () => {
++    const long = 'a'.repeat(20000);
++    const res = ConsoleSerializer.serialize([long]);
++    expect(res[0].truncated).toBe(true);
++    expect((res[0].value as string).length).toBe(16 * 1024 + 1); // +1 for ellipsis
++    expect((res[0].value as string).endsWith('…')).toBe(true);
++  });
++
++  test('handles arrays and bounds them to 200 members', () => {
++    const arr = new Array(300).fill(1);
++    const res = ConsoleSerializer.serialize([arr]);
++    expect(res[0].truncated).toBe(true);
++    expect((res[0].value as any[]).length).toBe(200);
++  });
++
++  test('handles objects and handles getters that throw', () => {
++    const obj = {
++      good: 1,
++      get bad() { throw new Error('Hostile!'); }
++    };
++    const res = ConsoleSerializer.serialize([obj]);
++    expect(res[0].value).toEqual({
++      good: 1,
++      bad: '[Getter Threw: Hostile!]'
++    });
++  });
++
++  test('handles cyclic references gracefully without throwing', () => {
++    const obj: any = {};
++    obj.self = obj;
++    const res = ConsoleSerializer.serialize([obj]);
++    expect(res[0].value).toEqual({
++      self: '[Circular]'
++    });
++  });
++
++  test('stops at depth 6', () => {
++    const d1 = { d2: { d3: { d4: { d5: { d6: { d7: {} } } } } } };
++    const res = ConsoleSerializer.serialize([d1]);
++    expect(res[0].value).toEqual({
++      d2: { d3: { d4: { d5: { d6: { d7: '[Max Depth Reached]' } } } } }
++    });
++  });
++});
+diff --git a/tests/unit/infrastructure/chrome/adapters/content_script_bridge.test.ts b/tests/unit/infrastructure/chrome/adapters/content_script_bridge.test.ts
+new file mode 100644
+index 0000000..1714935
+--- /dev/null
++++ b/tests/unit/infrastructure/chrome/adapters/content_script_bridge.test.ts
+@@ -0,0 +1,76 @@
++import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
++import { initializeContentScriptBridge } from '../../../../../src/infrastructure/chrome/adapters/content_script_bridge';
++
++describe('content_script_bridge', () => {
++  let addEventListenerSpy: any;
++  let sendMessageSpy: any;
++
++  beforeEach(() => {
++    addEventListenerSpy = vi.spyOn(window, 'addEventListener');
++    sendMessageSpy = vi.fn();
++    (global as any).chrome = {
++      runtime: {
++        sendMessage: sendMessageSpy
++      }
++    };
++  });
++
++  afterEach(() => {
++    vi.restoreAllMocks();
++  });
++
++  test('listens for valid messages and forwards them', () => {
++    initializeContentScriptBridge('sess-1', 'nonce-1');
++
++    // Get the registered listener
++    const listener = addEventListenerSpy.mock.calls.find((call: any) => call[0] === 'message')[1];
++    
++    listener({
++      origin: window.origin,
++      data: {
++        type: 'TRACET_CONSOLE_EVENT',
++        nonce: 'nonce-1',
++        sessionId: 'sess-1',
++        data: { level: 'log' }
++      }
++    } as MessageEvent);
++
++    expect(sendMessageSpy).toHaveBeenCalledWith({
++      type: 'RECORD_CONSOLE_EVENT',
++      sessionId: 'sess-1',
++      data: { level: 'log' }
++    });
++  });
++
++  test('ignores messages with invalid origin', () => {
++    initializeContentScriptBridge('sess-1', 'nonce-1');
++    const listener = addEventListenerSpy.mock.calls.find((call: any) => call[0] === 'message')[1];
++    
++    listener({
++      origin: 'https://evil.com',
++      data: {
++        type: 'TRACET_CONSOLE_EVENT',
++        nonce: 'nonce-1',
++        sessionId: 'sess-1'
++      }
++    } as MessageEvent);
++
++    expect(sendMessageSpy).not.toHaveBeenCalled();
++  });
++
++  test('ignores messages with mismatched nonce or session', () => {
++    initializeContentScriptBridge('sess-1', 'nonce-1');
++    const listener = addEventListenerSpy.mock.calls.find((call: any) => call[0] === 'message')[1];
++    
++    listener({
++      origin: window.origin,
++      data: {
++        type: 'TRACET_CONSOLE_EVENT',
++        nonce: 'wrong-nonce',
++        sessionId: 'sess-1'
++      }
++    } as MessageEvent);
++
++    expect(sendMessageSpy).not.toHaveBeenCalled();
++  });
++});
+diff --git a/tests/unit/infrastructure/chrome/adapters/fetch_main_world.test.ts b/tests/unit/infrastructure/chrome/adapters/fetch_main_world.test.ts
+new file mode 100644
+index 0000000..a32b00a
+--- /dev/null
++++ b/tests/unit/infrastructure/chrome/adapters/fetch_main_world.test.ts
+@@ -0,0 +1,52 @@
++import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
++import { injectMainWorldFetch, detachMainWorldFetch } from '../../../../../src/infrastructure/chrome/adapters/fetch_main_world';
++
++describe('fetch_main_world', () => {
++  let originalFetch: any;
++  let postMessageSpy: any;
++
++  beforeEach(() => {
++    (window as any)['__TRACET_FETCH_INJECTED__'] = false;
++    
++    originalFetch = vi.fn(async () => {
++      return {
++        status: 200,
++        headers: new Headers({ 'Content-Type': 'application/json' }),
++        body: 'response-stream-dummy',
++        clone: () => ({ text: async () => '{"status":"ok"}' })
++      };
++    });
++    window.fetch = originalFetch;
++    
++    postMessageSpy = vi.spyOn(window, 'postMessage');
++  });
++
++  afterEach(() => {
++    detachMainWorldFetch();
++    vi.restoreAllMocks();
++  });
++
++  test('intercepts fetch successfully', async () => {
++    injectMainWorldFetch('sess-1', 'nonce-1');
++    
++    await window.fetch('https://api.example.com/data?token=secret', {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer 123' },
++      body: '{"req":"data"}'
++    });
++
++    expect(originalFetch).toHaveBeenCalled();
++    expect(postMessageSpy).toHaveBeenCalled();
++    
++    const payload = postMessageSpy.mock.calls[0][0];
++    expect(payload.type).toBe('TRACET_NETWORK_EVENT');
++    expect(payload.data.api).toBe('fetch');
++    expect(payload.data.url).toBe('https://api.example.com/data?token=%5BREDACTED%5D');
++    expect(payload.data.requestHeaders).toEqual([
++      { name: 'Content-Type', value: 'application/json' },
++      { name: 'Authorization', value: '[REDACTED]', redacted: true }
++    ]);
++    expect(payload.data.requestBody).toEqual({ status: 'available', data: '{"req":"data"}', size: 14 });
++    expect(payload.data.responseBody).toEqual({ status: 'available', data: '{"status":"ok"}', size: 15 });
++  });
++});
+diff --git a/tests/unit/infrastructure/chrome/adapters/interaction_main_world.test.ts b/tests/unit/infrastructure/chrome/adapters/interaction_main_world.test.ts
+new file mode 100644
+index 0000000..099c8d2
+--- /dev/null
++++ b/tests/unit/infrastructure/chrome/adapters/interaction_main_world.test.ts
+@@ -0,0 +1,51 @@
++/**
++ * @vitest-environment jsdom
++ */
++import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
++import { injectMainWorldInteraction, detachMainWorldInteraction } from '../../../../../src/infrastructure/chrome/adapters/interaction_main_world';
++
++describe('interaction_main_world', () => {
++  let postMessageSpy: any;
++
++  beforeEach(() => {
++    (window as any)['__TRACET_INTERACTION_INJECTED__'] = false;
++    postMessageSpy = vi.spyOn(window, 'postMessage');
++    vi.useFakeTimers();
++  });
++
++  afterEach(() => {
++    detachMainWorldInteraction();
++    vi.restoreAllMocks();
++    vi.useRealTimers();
++  });
++
++  test('captures click events', () => {
++    injectMainWorldInteraction('sess-1', 'nonce-1');
++    
++    const btn = document.createElement('button');
++    btn.textContent = 'Click Me';
++    document.body.appendChild(btn);
++    
++    btn.click();
++    
++    expect(postMessageSpy).toHaveBeenCalled();
++    const payload = postMessageSpy.mock.calls[0][0];
++    
++    expect(payload.type).toBe('TRACET_ACTION_EVENT');
++    expect(payload.data.action).toBe('click');
++    expect(payload.data.target.nodeName).toBe('BUTTON');
++    expect(payload.data.target.accessibleName).toBe('Click Me');
++  });
++
++  test('captures pushState navigation', () => {
++    injectMainWorldInteraction('sess-1', 'nonce-1');
++    
++    history.pushState({}, '', '/new-url');
++    
++    expect(postMessageSpy).toHaveBeenCalled();
++    const payload = postMessageSpy.mock.calls[0][0];
++    
++    expect(payload.type).toBe('TRACET_NAVIGATION_EVENT');
++    expect(payload.data.navigationType).toBe('pushState');
++  });
++});
+diff --git a/tests/unit/infrastructure/chrome/adapters/xhr_main_world.test.ts b/tests/unit/infrastructure/chrome/adapters/xhr_main_world.test.ts
+new file mode 100644
+index 0000000..e42cc4e
+--- /dev/null
++++ b/tests/unit/infrastructure/chrome/adapters/xhr_main_world.test.ts
+@@ -0,0 +1,48 @@
++import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
++import { injectMainWorldXHR, detachMainWorldXHR } from '../../../../../src/infrastructure/chrome/adapters/xhr_main_world';
++
++describe('xhr_main_world', () => {
++  let postMessageSpy: any;
++
++  beforeEach(() => {
++    (window as any)['__TRACET_XHR_INJECTED__'] = false;
++    postMessageSpy = vi.spyOn(window, 'postMessage');
++  });
++
++  afterEach(() => {
++    detachMainWorldXHR();
++    vi.restoreAllMocks();
++  });
++
++  test('intercepts XHR successfully', () => {
++    injectMainWorldXHR('sess-1', 'nonce-1');
++    
++    const xhr = new XMLHttpRequest();
++    xhr.open('POST', 'https://api.example.com/data?token=secret');
++    xhr.setRequestHeader('Content-Type', 'application/json');
++    xhr.setRequestHeader('Authorization', 'Bearer 123');
++    xhr.send('{"req":"data"}');
++    
++    // Simulate successful response by firing loadend
++    Object.defineProperty(xhr, 'status', { value: 200 });
++    Object.defineProperty(xhr, 'responseType', { value: '' });
++    Object.defineProperty(xhr, 'responseText', { value: '{"status":"ok"}' });
++    xhr.getAllResponseHeaders = () => "content-type: application/json\r\n";
++    
++    xhr.dispatchEvent(new Event('loadend'));
++    
++    expect(postMessageSpy).toHaveBeenCalled();
++    const payload = postMessageSpy.mock.calls[0][0];
++    
++    expect(payload.type).toBe('TRACET_NETWORK_EVENT');
++    expect(payload.data.api).toBe('xhr');
++    expect(payload.data.url).toBe('https://api.example.com/data?token=%5BREDACTED%5D');
++    expect(payload.data.requestHeaders).toEqual([
++      { name: 'Content-Type', value: 'application/json' },
++      { name: 'Authorization', value: '[REDACTED]', redacted: true }
++    ]);
++    expect(payload.data.requestBody).toEqual({ status: 'available', data: '{"req":"data"}', size: 14 });
++    
++    expect(payload.data.responseBody).toEqual({ status: 'available', data: '{"status":"ok"}', size: 15 });
++  });
++});
+diff --git a/tests/unit/policy/interaction.test.ts b/tests/unit/policy/interaction.test.ts
+new file mode 100644
+index 0000000..c3b1642
+--- /dev/null
++++ b/tests/unit/policy/interaction.test.ts
+@@ -0,0 +1,37 @@
++/**
++ * @vitest-environment jsdom
++ */
++import { describe, test, expect } from 'vitest';
++import { deriveTargetDescriptor } from '../../../src/policy/interaction';
++
++describe('interaction policy', () => {
++  test('derives descriptor for standard element', () => {
++    const btn = document.createElement('button');
++    btn.setAttribute('role', 'button');
++    btn.textContent = 'Click me';
++    
++    expect(deriveTargetDescriptor(btn)).toEqual({
++      nodeName: 'BUTTON',
++      role: 'button',
++      accessibleName: 'Click me'
++    });
++  });
++
++  test('excludes password values', () => {
++    const input = document.createElement('input');
++    input.type = 'password';
++    input.value = 'secret123';
++    
++    const desc = deriveTargetDescriptor(input);
++    expect(desc.type).toBe('password');
++    expect(desc.value).toBeUndefined(); // value is redacted
++  });
++
++  test('truncates long accessible names', () => {
++    const div = document.createElement('div');
++    div.textContent = 'a'.repeat(200);
++    
++    const desc = deriveTargetDescriptor(div);
++    expect(desc.accessibleName?.length).toBe(100);
++  });
++});
+diff --git a/tests/unit/policy/network.test.ts b/tests/unit/policy/network.test.ts
+new file mode 100644
+index 0000000..514f2e7
+--- /dev/null
++++ b/tests/unit/policy/network.test.ts
+@@ -0,0 +1,35 @@
++import { describe, test, expect } from 'vitest';
++import { sanitizeUrl, sanitizeHeaders, isBodyCaptureAllowed } from '../../../src/policy/network';
++
++describe('network policy', () => {
++  test('sanitizeUrl masks credentials and sensitive query params', () => {
++    expect(sanitizeUrl('https://user:pass@api.example.com/data?token=123&query=abc&Api-Key=secret'))
++      .toBe('https://api.example.com/data?token=%5BREDACTED%5D&query=abc&Api-Key=%5BREDACTED%5D');
++    
++    expect(sanitizeUrl('/local/path?session_id=foo')).toBe(new URL('/local/path?session_id=foo', window.location.href).toString());
++  });
++
++  test('sanitizeHeaders masks forbidden headers', () => {
++    const headers = {
++      'Content-Type': 'application/json',
++      'Authorization': 'Bearer 123',
++      'Cookie': 'session=abc',
++      'X-Custom-Token': 'secret'
++    };
++    
++    const result = sanitizeHeaders(headers);
++    expect(result).toEqual([
++      { name: 'Content-Type', value: 'application/json' },
++      { name: 'Authorization', value: '[REDACTED]', redacted: true },
++      { name: 'Cookie', value: '[REDACTED]', redacted: true },
++      { name: 'X-Custom-Token', value: '[REDACTED]', redacted: true }
++    ]);
++  });
++
++  test('isBodyCaptureAllowed permits specific content types', () => {
++    expect(isBodyCaptureAllowed([{ name: 'Content-Type', value: 'application/json; charset=utf-8' }])).toBe(true);
++    expect(isBodyCaptureAllowed([{ name: 'content-type', value: 'text/html' }])).toBe(true);
++    expect(isBodyCaptureAllowed([{ name: 'Content-Type', value: 'image/png' }])).toBe(false);
++    expect(isBodyCaptureAllowed([])).toBe(false);
++  });
++});
+diff --git a/tests/unit/use-cases/evidence/record_console_event.test.ts b/tests/unit/use-cases/evidence/record_console_event.test.ts
+new file mode 100644
+index 0000000..dd5cf20
+--- /dev/null
++++ b/tests/unit/use-cases/evidence/record_console_event.test.ts
+@@ -0,0 +1,44 @@
++import { describe, test, expect, vi, beforeEach } from 'vitest';
++import { RecordConsoleEventUseCase } from '../../../../src/use-cases/evidence/record_console_event';
++import { IndexedDBEventRepository } from '../../../../src/infrastructure/persistence/indexeddb/event_repository';
++import { SessionClockUseCase } from '../../../../src/use-cases/evidence/session_clock';
++
++describe('RecordConsoleEventUseCase', () => {
++  let eventRepository: IndexedDBEventRepository;
++  let sessionClock: SessionClockUseCase;
++  let useCase: RecordConsoleEventUseCase;
++
++  beforeEach(() => {
++    eventRepository = {
++      appendEvent: vi.fn(async () => {})
++    } as unknown as IndexedDBEventRepository;
++
++    sessionClock = {
++      stamp: vi.fn(() => ({ sessionOffset: 12345 }))
++    } as unknown as SessionClockUseCase;
++
++    useCase = new RecordConsoleEventUseCase(eventRepository, sessionClock);
++  });
++
++  test('appends a console event with clock metadata', async () => {
++    const payload = {
++      level: 'log' as const,
++      args: [{ type: 'string' as const, value: 'test' }],
++      context: { available: false }
++    };
++
++    await useCase.execute('session-1', 'producer-1', 1, payload);
++
++    expect(sessionClock.stamp).toHaveBeenCalled();
++    expect(eventRepository.appendEvent).toHaveBeenCalledWith(expect.objectContaining({
++      type: 'console',
++      payload,
++      metadata: {
++        sessionId: 'session-1',
++        sessionOffset: 12345,
++        producerId: 'producer-1',
++        producerSequence: 1
++      }
++    }));
++  });
++});
+diff --git a/tests/unit/use-cases/evidence/record_interaction_events.test.ts b/tests/unit/use-cases/evidence/record_interaction_events.test.ts
+new file mode 100644
+index 0000000..880cba7
+--- /dev/null
++++ b/tests/unit/use-cases/evidence/record_interaction_events.test.ts
+@@ -0,0 +1,32 @@
++import { describe, test, expect, vi, beforeEach } from 'vitest';
++import { RecordInteractionEventsUseCase } from '../../../../src/use-cases/evidence/record_interaction_events';
++import { IndexedDBEventRepository } from '../../../../src/infrastructure/persistence/indexeddb/event_repository';
++import { SessionClockUseCase } from '../../../../src/use-cases/evidence/session_clock';
++
++describe('RecordInteractionEventsUseCase', () => {
++  let eventRepository: IndexedDBEventRepository;
++  let sessionClock: SessionClockUseCase;
++  let useCase: RecordInteractionEventsUseCase;
++
++  beforeEach(() => {
++    eventRepository = {
++      appendEvent: vi.fn(async () => {})
++    } as unknown as IndexedDBEventRepository;
++
++    sessionClock = {
++      stamp: vi.fn(() => ({ sessionOffset: 12345 }))
++    } as unknown as SessionClockUseCase;
++
++    useCase = new RecordInteractionEventsUseCase(eventRepository, sessionClock);
++  });
++
++  test('records action event', async () => {
++    await useCase.recordAction('sess-1', 'prod-1', 1, { action: 'click', target: { nodeName: 'BUTTON' } });
++    
++    expect(eventRepository.appendEvent).toHaveBeenCalledWith(expect.objectContaining({
++      type: 'action',
++      payload: { action: 'click', target: { nodeName: 'BUTTON' } },
++      metadata: expect.objectContaining({ sessionId: 'sess-1', sessionOffset: 12345 })
++    }));
++  });
++});
+diff --git a/tests/unit/use-cases/evidence/record_media_chunk.test.ts b/tests/unit/use-cases/evidence/record_media_chunk.test.ts
+new file mode 100644
+index 0000000..036d653
+--- /dev/null
++++ b/tests/unit/use-cases/evidence/record_media_chunk.test.ts
+@@ -0,0 +1,52 @@
++import { describe, test, expect, vi, beforeEach } from 'vitest';
++import { RecordMediaChunkUseCase } from '../../../../src/use-cases/evidence/record_media_chunk';
++import { IndexedDBEventRepository } from '../../../../src/infrastructure/persistence/indexeddb/event_repository';
++import { SessionClockUseCase } from '../../../../src/use-cases/evidence/session_clock';
++
++describe('RecordMediaChunkUseCase', () => {
++  let eventRepository: IndexedDBEventRepository;
++  let sessionClock: SessionClockUseCase;
++  let useCase: RecordMediaChunkUseCase;
++
++  beforeEach(() => {
++    eventRepository = {
++      appendEvent: vi.fn(async () => {})
++    } as unknown as IndexedDBEventRepository;
++
++    sessionClock = {
++      stamp: vi.fn(() => ({ sessionOffset: 12345 }))
++    } as unknown as SessionClockUseCase;
++
++    useCase = new RecordMediaChunkUseCase(eventRepository, sessionClock);
++  });
++
++  test('appends a media chunk event', async () => {
++    await useCase.execute('sess-1', 'prod-1', {
++      chunkId: 'chunk-1',
++      sequence: 0,
++      startTime: 100,
++      endTime: 200,
++      byteLength: 1024,
++      checksum: 'abcdef'
++    });
++
++    expect(sessionClock.stamp).toHaveBeenCalled();
++    expect(eventRepository.appendEvent).toHaveBeenCalledWith(expect.objectContaining({
++      type: 'media_chunk',
++      payload: expect.objectContaining({
++        chunkId: 'chunk-1',
++        sequence: 0,
++        startTime: 12245,
++        endTime: 12345,
++        byteLength: 1024,
++        checksum: 'abcdef'
++      }),
++      metadata: expect.objectContaining({
++        sessionId: 'sess-1',
++        sessionOffset: 12345,
++        producerId: 'prod-1',
++        producerSequence: 0
++      })
++    }));
++  });
++});
+diff --git a/tests/unit/use-cases/evidence/record_network_event.test.ts b/tests/unit/use-cases/evidence/record_network_event.test.ts
+new file mode 100644
+index 0000000..0550648
+--- /dev/null
++++ b/tests/unit/use-cases/evidence/record_network_event.test.ts
+@@ -0,0 +1,83 @@
++import { describe, test, expect, vi, beforeEach } from 'vitest';
++import { RecordNetworkEventUseCase } from '../../../../src/use-cases/evidence/record_network_event';
++import { IndexedDBEventRepository } from '../../../../src/infrastructure/persistence/indexeddb/event_repository';
++import { SessionClockUseCase } from '../../../../src/use-cases/evidence/session_clock';
++import { NetworkEventPayload } from '../../../../src/domain/evidence/events/network';
++
++describe('RecordNetworkEventUseCase', () => {
++  let eventRepository: IndexedDBEventRepository;
++  let sessionClock: SessionClockUseCase;
++  let useCase: RecordNetworkEventUseCase;
++
++  beforeEach(() => {
++    eventRepository = {
++      appendEvent: vi.fn(async () => {})
++    } as unknown as IndexedDBEventRepository;
++
++    sessionClock = {
++      stamp: vi.fn(() => ({ sessionOffset: 12345 }))
++    } as unknown as SessionClockUseCase;
++
++    useCase = new RecordNetworkEventUseCase(eventRepository, sessionClock);
++  });
++
++  test('appends a network event with clock metadata', async () => {
++    const payload: NetworkEventPayload = {
++      api: 'fetch',
++      method: 'GET',
++      url: 'https://example.com',
++      outcome: 'success',
++      requestHeaders: [],
++      responseHeaders: [],
++      startTime: 100,
++      endTime: 200
++    };
++
++    await useCase.execute('session-1', 'producer-1', 1, payload);
++
++    expect(sessionClock.stamp).toHaveBeenCalled();
++    expect(eventRepository.appendEvent).toHaveBeenCalledWith(expect.objectContaining({
++      type: 'network',
++      payload,
++      metadata: {
++        sessionId: 'session-1',
++        sessionOffset: 12345,
++        producerId: 'producer-1',
++        producerSequence: 1
++      }
++    }));
++  });
++
++  test('truncates bodies if session budget is exceeded', async () => {
++    const payload1: NetworkEventPayload = {
++      api: 'fetch',
++      method: 'POST',
++      url: 'https://example.com',
++      outcome: 'success',
++      requestHeaders: [],
++      responseHeaders: [],
++      startTime: 100,
++      endTime: 200,
++      requestBody: { status: 'available', size: 9 * 1024 * 1024, data: 'huge' } // 9 MiB
++    };
++
++    await useCase.execute('session-1', 'producer-1', 1, payload1);
++    expect((eventRepository.appendEvent as any).mock.calls[0][0].payload.requestBody.status).toBe('available');
++
++    const payload2: NetworkEventPayload = {
++      api: 'fetch',
++      method: 'POST',
++      url: 'https://example.com',
++      outcome: 'success',
++      requestHeaders: [],
++      responseHeaders: [],
++      startTime: 100,
++      endTime: 200,
++      requestBody: { status: 'available', size: 2 * 1024 * 1024, data: 'large' } // 2 MiB, pushes over 10 MiB limit
++    };
++
++    await useCase.execute('session-1', 'producer-1', 2, payload2);
++    expect((eventRepository.appendEvent as any).mock.calls[1][0].payload.requestBody.status).toBe('truncated');
++    expect((eventRepository.appendEvent as any).mock.calls[1][0].payload.requestBody.data).toBeUndefined();
++  });
++});

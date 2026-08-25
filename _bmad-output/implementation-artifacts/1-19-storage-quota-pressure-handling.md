@@ -1,6 +1,6 @@
 # Story 1.19: Storage-Quota Pressure Handling
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

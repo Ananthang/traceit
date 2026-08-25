@@ -219,11 +219,11 @@ function stripCommentsAndStrings(
   const strippedText = out.join('');
   const declarationPatterns = [
     // import ... from '...'   (single- or multi-line, semicolon optional)
-    /\bimport\b[\s\S]*?\bfrom\s*(['"])[^'"]*\1/gu,
+    /\bimport\b[\s\S]*?\bfrom\s*(['"`])[^'"`]*\1/gu,
     // export ... from '...'
-    /\bexport\b[\s\S]*?\bfrom\s*(['"])[^'"]*\1/gu,
+    /\bexport\b[\s\S]*?\bfrom\s*(['"`])[^'"`]*\1/gu,
     // import '...'  (side-effect only, no clause)
-    /\bimport\s*(['"])[^'"]*\1/gu,
+    /\bimport\s*(['"`])[^'"`]*\1/gu,
     // export { X as Y }  (re-export with no `from` clause)
     /\bexport\s*\{[^}]*\}/gu,
     // import type { X as Y } — clause with no specifier is not valid on its
@@ -246,13 +246,13 @@ function inspectForbiddenCode(file, source) {
   // because they must read string-literal channel names (e.g. 'message').
   const forbiddenChecks = [
     [/(?<![\w$])any(?![\w$])/gu, 'the any type'],
-    [/\beval\s*\(/gu, 'eval'],
+    [/(?<![$\w])eval\s*[.\]]?(?:\s*\(|\s*\]\s*\()/gu, 'eval'],
     [/\b(?:new\s+)?Function\s*\(/gu, 'Function construction'],
     [/\.prototype\s*[.=]/gu, 'prototype mutation'],
     [/@ts-(?:ignore|nocheck)/gu, 'unjustified TypeScript suppression'],
     [/eslint-disable(?![^\n]*--\s*\S)/gu, 'unjustified ESLint suppression'],
     [/catch\s*(?:\([^)]*\))?\s*\{\s*\}/gu, 'swallowed error'],
-    [/\bas\s+(?!const\b)[A-Za-z_$]/gu, 'unchecked type assertion'],
+    [/(?:[\s)\]])as\s+(?!const\b)[A-Za-z_$]/gu, 'unchecked type assertion'],
   ];
   for (const [pattern, description] of forbiddenChecks) {
     for (const match of executable.matchAll(pattern)) {
@@ -659,7 +659,7 @@ for (const file of files) {
     blankModuleDeclarations: false,
   });
   const importPattern =
-    /(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)(['"])([^'"]*)\1/gu;
+    /(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)(['"`])([^'"`]*)\1/gu;
   for (const match of masked.matchAll(importPattern)) {
     const quote = match[1] ?? "'";
     const openIndex = (match.index ?? 0) + match[0].indexOf(quote);

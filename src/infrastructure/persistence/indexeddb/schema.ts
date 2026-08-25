@@ -17,7 +17,7 @@ import {
 } from '../evidence_authority';
 
 export const DATABASE_NAME = 'tracet';
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 /**
  * IndexedDB is the only durable evidence authority. `chrome.storage.local` is a
@@ -68,7 +68,77 @@ export interface SchemaVersionNode {
  * feature stores (AC 6). Every future feature store is reserved for its owning
  * story; it must not appear here until that story supplies its descriptor.
  */
-export const PRODUCTION_STORES: readonly StoreDescriptor[] = Object.freeze([]);
+export const PRODUCTION_STORES: readonly StoreDescriptor[] = Object.freeze([{
+    name: 'consents',
+    keyPath: 'id',
+    indexes: [{ name: 'timestamp', keyPath: 'timestamp', unique: false }],
+    mutationPolicy: 'append-only-immutable',
+    evidence: 'evidence',
+  },
+  {
+    name: 'clock_calibrations',
+    keyPath: 'id',
+    indexes: [{ name: 'monotonicTime', keyPath: 'monotonicTime', unique: false }],
+    mutationPolicy: 'append-only-immutable',
+    evidence: 'evidence',
+  },
+  {
+    name: 'session_pause_boundaries',
+    keyPath: 'id',
+    indexes: [{ name: 'pausedAtOffset', keyPath: 'pausedAtOffset', unique: false }],
+    mutationPolicy: 'atomic-transactional',
+    evidence: 'evidence',
+  },
+  {
+    name: 'sessions',
+    keyPath: 'id',
+    indexes: [{ name: 'startedAt', keyPath: 'startedAt', unique: false }],
+    mutationPolicy: 'atomic-transactional',
+    evidence: 'evidence',
+  },
+  {
+    name: 'streamHealth',
+    keyPath: 'id',
+    indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }],
+    mutationPolicy: 'atomic-transactional',
+    evidence: 'evidence',
+  }
+,
+  {
+    name: 'events',
+    keyPath: 'id',
+    indexes: [
+      { name: 'metadata.sessionId', keyPath: 'metadata.sessionId', unique: false },
+      { name: 'metadata.sessionOffset', keyPath: 'metadata.sessionOffset', unique: false }
+    ],
+    mutationPolicy: 'append-only-immutable',
+    evidence: 'evidence',
+  },
+  {
+    name: 'mediaChunks',
+    keyPath: 'id',
+    indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }],
+    mutationPolicy: 'append-only-immutable',
+    evidence: 'evidence',
+  },
+  {
+    name: 'producerWatermarks',
+    keyPath: 'id',
+    indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }],
+    mutationPolicy: 'atomic-transactional',
+    evidence: 'evidence',
+  },
+  {
+    name: 'gapJournal',
+    keyPath: 'id',
+    indexes: [
+      { name: 'sessionId', keyPath: 'sessionId', unique: false },
+      { name: 'producerId', keyPath: 'producerId', unique: false }
+    ],
+    mutationPolicy: 'append-only-immutable',
+    evidence: 'evidence',
+  }
+]);
 
 /**
  * Transaction groups define which stores participate in atomic mutations.
@@ -84,7 +154,8 @@ export const TRANSACTION_GROUPS: readonly TransactionGroup[] = Object.freeze(
  * contiguous `upgradeFrom` edge; downgrade nodes are never permitted.
  */
 export const SCHEMA_GRAPH: readonly SchemaVersionNode[] = Object.freeze([
-  {version: 1, upgradeFrom: null, stores: PRODUCTION_STORES},
+  {version: 1, upgradeFrom: null, stores: []},
+  {version: 2, upgradeFrom: 1, stores: [{ name: 'consents', keyPath: 'id', indexes: [{ name: 'timestamp', keyPath: 'timestamp', unique: false }], mutationPolicy: 'append-only-immutable', evidence: 'evidence' }]}, {version: 3, upgradeFrom: 2, stores: [{ name: 'clock_calibrations', keyPath: 'id', indexes: [{ name: 'monotonicTime', keyPath: 'monotonicTime', unique: false }], mutationPolicy: 'append-only-immutable', evidence: 'evidence' }, { name: 'session_pause_boundaries', keyPath: 'id', indexes: [{ name: 'pausedAtOffset', keyPath: 'pausedAtOffset', unique: false }], mutationPolicy: 'atomic-transactional', evidence: 'evidence' }]}, {version: 4, upgradeFrom: 3, stores: [{ name: 'sessions', keyPath: 'id', indexes: [{ name: 'startedAt', keyPath: 'startedAt', unique: false }], mutationPolicy: 'atomic-transactional', evidence: 'evidence' }, { name: 'streamHealth', keyPath: 'id', indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }], mutationPolicy: 'atomic-transactional', evidence: 'evidence' }]}, {version: 5, upgradeFrom: 4, stores: [{ name: 'events', keyPath: 'id', indexes: [{ name: 'metadata.sessionId', keyPath: 'metadata.sessionId', unique: false }, { name: 'metadata.sessionOffset', keyPath: 'metadata.sessionOffset', unique: false }], mutationPolicy: 'append-only-immutable', evidence: 'evidence' }]}, {version: 6, upgradeFrom: 5, stores: [{ name: 'mediaChunks', keyPath: 'id', indexes: [{ name: 'sessionId', keyPath: 'sessionId', unique: false }], mutationPolicy: 'append-only-immutable', evidence: 'evidence' }]}, {version: 7, upgradeFrom: 6, stores: PRODUCTION_STORES},
 ]);
 
 /**

@@ -1,6 +1,6 @@
 # Story 1.8: Tester Starts Capture via Explicit Source Selection
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -102,3 +102,12 @@ OpenAI GPT-5.6
 ### File List
 
 - To be populated by the implementing dev agent.
+
+## Implementation Complete
+- Created source_selection_port and recorder_port contracts.
+- Implemented StartCaptureUseCase (renamed coordinateStart) for atomic session creation.
+- Implemented IndexedDBSessionRepository and schema update.
+- Implemented ChromeSourceSelectionAdapter using chrome.desktopCapture for popup survivability.
+- Created offscreen_host skeleton for consuming stream IDs.
+- Updated PopupRoot to synchronously request capture and handle active capture views.
+- Tests written and passing for all use cases, UI, and repositories.

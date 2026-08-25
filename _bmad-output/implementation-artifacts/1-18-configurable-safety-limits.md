@@ -1,6 +1,6 @@
 # Story 1.18: Configurable Safety Limits
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

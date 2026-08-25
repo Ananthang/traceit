@@ -27,7 +27,12 @@ try {
   }
   throw error;
 }
-const verdict = JSON.parse(verdictSource);
+let verdict;
+try {
+  verdict = JSON.parse(verdictSource);
+} catch {
+  throw new Error('VERDICT_FILE_NOT_JSON: release/verification_verdict.json');
+}
 await validateVerdictShape(verdict);
 
 const gitResult = spawnSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'});

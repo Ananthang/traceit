@@ -1,6 +1,6 @@
 # Story 1.14: HUD Recording Controls and Elapsed Time
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

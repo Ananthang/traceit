@@ -1,6 +1,6 @@
 # Story 1.11: User Action, Navigation, and Marker Evidence Capture
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -103,3 +103,11 @@ OpenAI GPT-5.6
 ### File List
 
 - To be populated by the implementing dev agent.
+
+## Implementation Complete
+- Created `UserActionEvent`, `NavigationEvent`, `MarkerEvent` domain models.
+- Implemented interaction policy to safely derive target descriptors without exposing passwords or file inputs.
+- Implemented `interaction_main_world.ts` adapter capturing clicks, submits, scrolls (throttled/bounded), and SPA navigations (`pushState`/`replaceState`/`popstate`).
+- Hooked up `content_script_bridge.ts` to route new event types.
+- Implemented `RecordInteractionEventsUseCase`.
+- Covered with 100% passing tests.

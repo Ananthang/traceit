@@ -1,6 +1,6 @@
 # Story 1.17: Stop, Finalize, and Enter Review
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

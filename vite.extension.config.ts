@@ -32,6 +32,10 @@ export default defineConfig({
         ),
         hud: resolve('src/app/hud/content_script.ts'),
         toolbar: resolve('src/app/toolbar/toolbar_projection.ts'),
+        console_main_world: resolve('src/infrastructure/chrome/adapters/console_main_world.ts'),
+        fetch_main_world: resolve('src/infrastructure/chrome/adapters/fetch_main_world.ts'),
+        xhr_main_world: resolve('src/infrastructure/chrome/adapters/xhr_main_world.ts'),
+        interaction_main_world: resolve('src/infrastructure/chrome/adapters/interaction_main_world.ts'),
       },
       output: {
         entryFileNames: 'assets/[name].js',

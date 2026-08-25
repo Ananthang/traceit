@@ -16,15 +16,12 @@ export type EvidenceAuthority = typeof EVIDENCE_AUTHORITY;
  * carry any of these names before the owning story lands.
  */
 export const FORBIDDEN_SPECULATIVE_STORES = Object.freeze([
-  'consents',
-  'sessions',
-  'events',
-  'mediaChunks',
-  'streamHealth',
+
+  
   'reviewChanges',
   'diagnostics',
-  'producerWatermarks',
-  'gapJournal',
+  
+  
   'deletionTombstones',
 ] as const);
 

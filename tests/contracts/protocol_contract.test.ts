@@ -179,6 +179,33 @@ describe('AD-2 envelope structure and unknown keys', () => {
       assertHeaderFieldCodes({not_a_header: 'ENVELOPE_MALFORMED'}, ['source']),
     ).toThrowError(/HEADER_FIELD_CODE_DRIFT:not_a_header/u);
   });
+
+  test('AD-2 every non-discriminant header key maps to a specific result code', () => {
+    const nonDiscriminantHeaderKeys = [
+      'protocol_version',
+      'message_type',
+      'source',
+      'destination',
+      'session_id',
+      'origin',
+      'nonce',
+    ];
+    for (const key of nonDiscriminantHeaderKeys) {
+      const overrides: Envelope = {};
+      if (key === 'protocol_version') overrides.protocol_version = 99;
+      if (key === 'message_type') overrides.message_type = 'unknown';
+      if (key === 'source') overrides.source = 'invalid';
+      if (key === 'destination') overrides.destination = 'invalid';
+      if (key === 'session_id') overrides.session_id = '';
+      if (key === 'origin') overrides.origin = 'invalid-origin';
+      if (key === 'nonce') overrides.nonce = 'short';
+
+      const env = key === 'origin' || key === 'nonce' ? bridgeMessage(overrides) : base(overrides);
+      const evidence = key === 'origin' || key === 'nonce' ? bridgeEvidence() : runtimeEvidence();
+      const code = failureCode(validateMessage(env, evidence));
+      expect(code).not.toBe('ENVELOPE_MALFORMED');
+    }
+  });
 });
 
 describe('AD-2 route allowlist', () => {

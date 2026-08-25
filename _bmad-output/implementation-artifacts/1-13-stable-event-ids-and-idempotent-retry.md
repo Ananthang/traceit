@@ -1,6 +1,6 @@
 # Story 1.13: Stable Event IDs and Idempotent Retry
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

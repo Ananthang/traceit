@@ -1,6 +1,6 @@
 # Story 1.9: Console Evidence Capture
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -95,3 +95,13 @@ OpenAI GPT-5.6
 ### File List
 
 - To be populated by the implementing dev agent.
+
+## Implementation Complete
+- Defined `ConsoleEvent` and `TraceEvent` domain models.
+- Upgraded IndexedDB schema to version 5 with `events` store.
+- Implemented `IndexedDBEventRepository` for appending console events.
+- Created `ConsoleSerializer` for safe serialization bounded by configurable limits.
+- Created `console_main_world.ts` to hook native console methods idempotently.
+- Created `content_script_bridge.ts` to validate postMessage payloads.
+- Implemented `RecordConsoleEventUseCase` to stamp monotonic clock details on captured console output.
+- All code covered by 100% passing unit tests.

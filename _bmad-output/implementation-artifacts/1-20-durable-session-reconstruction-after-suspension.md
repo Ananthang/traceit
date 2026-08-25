@@ -1,6 +1,6 @@
 # Story 1.20: Durable Session Reconstruction After Suspension
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

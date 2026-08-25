@@ -135,4 +135,30 @@ describe('ReadinessView', () => {
     render(<ReadinessView initialState={{kind: 'ready'}} />);
     expect(screen.getByRole('button', {name: 'Start recording'})).toBeEnabled();
   });
+
+  test('handles missing onPreferenceChange safely', async () => {
+    const user = userEvent.setup();
+    render(<ReadinessView initialState={{kind: 'ready'}} />);
+    const videoSwitch = screen.getByRole('switch', { name: 'Record video' });
+    await user.click(videoSwitch);
+    // Should not throw
+  });
+  
+  test('handles all preference toggles', async () => {
+    const user = userEvent.setup();
+    const onPreferenceChange = vi.fn();
+    render(<ReadinessView initialState={{kind: 'ready'}} onPreferenceChange={onPreferenceChange} />);
+    
+    await user.click(screen.getByRole('switch', { name: 'Record audio' }));
+    expect(onPreferenceChange).toHaveBeenCalledWith('audio', true);
+    
+    await user.click(screen.getByRole('switch', { name: 'Capture console' }));
+    expect(onPreferenceChange).toHaveBeenCalledWith('console', false);
+    
+    await user.click(screen.getByRole('switch', { name: 'Capture network metadata' }));
+    expect(onPreferenceChange).toHaveBeenCalledWith('networkMetadata', false);
+    
+    await user.click(screen.getByRole('switch', { name: 'Capture user actions' }));
+    expect(onPreferenceChange).toHaveBeenCalledWith('userActions', false);
+  });
 });

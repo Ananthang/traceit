@@ -80,7 +80,8 @@ describe('ARCH-43 repository initialization and empty upgrade (AD-3, AD-11)', ()
     expect(handle.onDiskVersion).toBe(0);
     expect(handle.openedAtVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(handle.writable).toBe(true);
-    expect(handle.dexie.tables).toEqual([]);
+    expect(handle.dexie.tables.length).toBe(9);
+    expect(handle.dexie.tables[0]?.name).toBe('consents');
     handle.close();
   });
 
@@ -177,8 +178,8 @@ describe('ARCH-43 repository initialization and empty upgrade (AD-3, AD-11)', ()
     // The default (production) graph only declares version 1; a version the
     // graph never declares fails closed instead of silently resolving to a
     // lower version and reporting the unmet request as satisfied.
-    expect(() => resolveAcceptableVersion(2)).toThrowError(
-      /REQUESTED_VERSION_UNKNOWN:2/u,
+    expect(() => resolveAcceptableVersion(99)).toThrowError(
+      /REQUESTED_VERSION_UNKNOWN:99/u,
     );
     const graph = ephemeralGraph([
       {version: 1, stores: []},
@@ -206,6 +207,7 @@ describe('ARCH-43 repository initialization and empty upgrade (AD-3, AD-11)', ()
       ],
     };
     const handle = await openDatabase({
+      requestedVersion: 1,
       dependencies: deps,
       graph: ephemeralGraph([{version: 1, stores: [indexedStore]}]),
     });
@@ -218,6 +220,7 @@ describe('ARCH-43 repository initialization and empty upgrade (AD-3, AD-11)', ()
     };
     await expect(
       openDatabase({
+        requestedVersion: 1,
         dependencies: deps,
         graph: ephemeralGraph([{version: 1, stores: [mismatched]}]),
       }),
@@ -565,7 +568,7 @@ describe('ARCH-43 repository transaction conventions and idempotent reopen (AC 7
     const graph = ephemeralGraph([
       {version: 1, stores: [ephemeralStore('items'), ephemeralStore('tags')]},
     ]);
-    const handle = await openDatabase({dependencies: deps, graph});
+    const handle = await openDatabase({dependencies: deps, requestedVersion: 1, graph});
     await runTransaction(handle, 'rw', ['items', 'tags'], async () => {
       await handle.dexie.table<Item>('items').put({id: 'a', value: '1'});
       await handle.dexie.table<Item>('tags').put({id: 't', value: 'tag'});
@@ -581,7 +584,7 @@ describe('ARCH-43 repository transaction conventions and idempotent reopen (AC 7
     const graph = ephemeralGraph([
       {version: 1, stores: [ephemeralStore('items'), ephemeralStore('tags')]},
     ]);
-    const handle = await openDatabase({dependencies: deps, graph});
+    const handle = await openDatabase({dependencies: deps, requestedVersion: 1, graph});
     await expect(
       runTransaction(handle, 'rw', ['items', 'tags'], async () => {
         await handle.dexie.table<Item>('items').put({id: 'a', value: '1'});

@@ -14,3 +14,7 @@
 - When issues are found, prefers the agent to present recommendations and ask before applying fixes. Confidence: 0.8
 - Wants confirmation of readiness ("can I start?") before beginning implementation. Confidence: 0.7
 - Wants a documented, consistent design system (color palette and typography) applied consistently across the entire codebase, including human-facing UX design documents. Confidence: 0.85
+- Prefers large reviews/implementations to be chunked along architectural seams and reviewed in parallel waves of subagents rather than one shallow pass over everything. Confidence: 0.7
+- Wants subagents to run at the same model capability as the main session — no capability downgrade for delegated work. Confidence: 0.65
+- Wants code-review output (findings plus concrete fixes) persisted to a markdown file under `_bmad-output/review/` rather than only reported in chat. Confidence: 0.7
+- Expects "done/all fixed" claims to be verified against objective quality gates (typecheck, lint, test suite) and reported honestly with what is still open — not optimistic summaries. Confidence: 0.65

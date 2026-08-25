@@ -78,9 +78,17 @@ function extractReferences(path, source) {
   if (extension === '.html') {
     // Double-quoted, single-quoted and unquoted attribute forms.
     for (const match of source.matchAll(
-      /(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))/gu,
+      /(?:src|href|srcset)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))/gu,
     )) {
-      references.push(match[1] ?? match[2] ?? match[3] ?? '');
+      const rawValue = match[1] ?? match[2] ?? match[3] ?? '';
+      if (match[0].startsWith('srcset')) {
+        for (const part of rawValue.split(',')) {
+          const candidate = part.trim().split(/\s+/u)[0];
+          if (candidate) references.push(candidate);
+        }
+      } else {
+        references.push(rawValue);
+      }
     }
   }
   if (extension === '.js') {
@@ -149,6 +157,7 @@ async function validateSourceMap(path, source) {
 function pngDimensions(buffer) {
   const signature = buffer.subarray(0, 8).toString('hex');
   if (signature !== '89504e470d0a1a0a') return undefined;
+  if (buffer.length < 24) return undefined;
   return {width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20)};
 }
 
@@ -195,9 +204,19 @@ for (const forbiddenKey of [
   }
 }
 
-const capability = JSON.parse(
-  await readFile('release/phase_0_capability_result.json', 'utf8'),
-);
+let capability;
+try {
+  capability = JSON.parse(
+    await readFile('release/phase_0_capability_result.json', 'utf8'),
+  );
+} catch (error) {
+  if (error.code === 'ENOENT') {
+    addFinding('PERMISSION_SURFACE_INVALID', 'release/phase_0_capability_result.json', 'CAPABILITY_FILE_MISSING');
+  } else {
+    addFinding('PERMISSION_SURFACE_INVALID', 'release/phase_0_capability_result.json', 'CAPABILITY_FILE_NOT_JSON');
+  }
+  capability = {};
+}
 const capabilityPermissions = requireObject(
   capability.permissions,
   'PERMISSION_SURFACE_INVALID',

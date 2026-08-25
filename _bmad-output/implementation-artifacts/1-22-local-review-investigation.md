@@ -1,6 +1,6 @@
 # Story 1.22: Local Review Investigation
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

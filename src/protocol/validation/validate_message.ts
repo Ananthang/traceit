@@ -42,6 +42,8 @@ const FIELD_CODE: Record<string, ResultCode> = {
   nonce: 'NONCE_INVALID',
 };
 
+const UNMAPPED_HEADER_KEYS: ReadonlySet<string> = new Set(['discriminant']);
+
 // `discriminant` is deliberately unmapped: a malformed discriminant is an
 // envelope problem, while an unrecognized one is resolved by the catalog.
 export function assertHeaderFieldCodes(
@@ -51,6 +53,11 @@ export function assertHeaderFieldCodes(
   const known = new Set(headerKeys);
   for (const key of Object.keys(codes)) {
     if (!known.has(key)) throw new Error(`HEADER_FIELD_CODE_DRIFT:${key}`);
+  }
+  for (const key of headerKeys) {
+    if (!UNMAPPED_HEADER_KEYS.has(key) && codes[key] === undefined) {
+      throw new Error(`HEADER_FIELD_CODE_MISSING:${key}`);
+    }
   }
 }
 

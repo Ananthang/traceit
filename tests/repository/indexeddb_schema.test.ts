@@ -29,12 +29,13 @@ function ephemeralStore(name: string): StoreDescriptor {
 describe('ARCH-43 AD-3 canonical IndexedDB registry ownership', () => {
   test('AD-3 owns the database name, current version, and evidence authority', () => {
     expect(DATABASE_NAME).toBe('tracet');
-    expect(CURRENT_SCHEMA_VERSION).toBe(1);
+    expect(CURRENT_SCHEMA_VERSION).toBe(7);
     expect(EVIDENCE_AUTHORITY).toBe('indexeddb');
   });
 
-  test('AD-3 the production store registry is empty in Story 1.2', () => {
-    expect(PRODUCTION_STORES).toEqual([]);
+  test('AD-3 the production store registry contains consents in Story 1.6', () => {
+    expect(PRODUCTION_STORES.length).toBe(9);
+    expect(PRODUCTION_STORES[0]?.name).toBe('consents');
     expect(TRANSACTION_GROUPS).toEqual([]);
     expect(() => assertProductionRegistryHasNoFeatureStores()).not.toThrow();
   });
@@ -49,10 +50,10 @@ describe('ARCH-43 AD-3 canonical IndexedDB registry ownership', () => {
   });
 
   test('AC-6 a speculative store in the production registry is rejected', () => {
-    const speculative = [...PRODUCTION_STORES, ephemeralStore('sessions')];
+    const speculative = [...PRODUCTION_STORES, ephemeralStore('deletionTombstones')];
     expect(() =>
       assertProductionRegistryHasNoFeatureStores(speculative),
-    ).toThrowError(/SPECULATIVE_STORE:sessions/u);
+    ).toThrowError(/SPECULATIVE_STORE:deletionTombstones/u);
   });
 
   test('AD-3 a non-reserved store does not trip the speculative-store guard', () => {
@@ -68,10 +69,12 @@ describe('ARCH-43 AD-3 canonical IndexedDB registry ownership', () => {
 describe('AD-11 forward-only migration graph invariants', () => {
   test('AD-11 the production graph is forward-only, ordered, and contiguous', () => {
     expect(() => assertGraphIsForwardOnlyAndOrdered()).not.toThrow();
-    expect(SCHEMA_GRAPH.length).toBe(1);
+    expect(SCHEMA_GRAPH.length).toBe(7);
     expect(SCHEMA_GRAPH[0]?.version).toBe(1);
     expect(SCHEMA_GRAPH[0]?.upgradeFrom).toBe(null);
-    expect(schemaNodesUpTo(1)).toEqual(SCHEMA_GRAPH);
+    expect(SCHEMA_GRAPH[1]?.version).toBe(2);
+    expect(SCHEMA_GRAPH[1]?.upgradeFrom).toBe(1);
+    expect(schemaNodesUpTo(7)).toEqual(SCHEMA_GRAPH);
   });
 
   test('AD-11 rejects an empty graph', () => {
@@ -90,21 +93,23 @@ describe('AD-11 forward-only migration graph invariants', () => {
   test('AD-11 rejects a non-genesis node with a null upgrade edge', () => {
     const bad: SchemaVersionNode[] = [
       {version: 1, upgradeFrom: null, stores: []},
-      {version: 2, upgradeFrom: null, stores: []},
+      {version: 2, upgradeFrom: 1, stores: []},
+      {version: 3, upgradeFrom: null, stores: []},
     ];
     expect(() => assertGraphIsForwardOnlyAndOrdered(bad)).toThrowError(
-      /SCHEMA_NON_GENESIS_HAS_NULL_UPGRADE_FROM:2/u,
+      /SCHEMA_NON_GENESIS_HAS_NULL_UPGRADE_FROM:3/u,
     );
   });
 
   test('AD-11 rejects an out-of-order version sequence', () => {
     const bad: SchemaVersionNode[] = [
       {version: 1, upgradeFrom: null, stores: []},
-      {version: 3, upgradeFrom: 1, stores: []},
-      {version: 2, upgradeFrom: 3, stores: []},
+      {version: 2, upgradeFrom: 1, stores: []},
+      {version: 4, upgradeFrom: 2, stores: []},
+      {version: 3, upgradeFrom: 4, stores: []},
     ];
     expect(() => assertGraphIsForwardOnlyAndOrdered(bad)).toThrowError(
-      /SCHEMA_VERSION_OUT_OF_ORDER:2/u,
+      /SCHEMA_VERSION_OUT_OF_ORDER:3/u,
     );
   });
 
@@ -132,9 +137,10 @@ describe('AD-11 forward-only migration graph invariants', () => {
     const bad: SchemaVersionNode[] = [
       {version: 1, upgradeFrom: null, stores: []},
       {version: 2, upgradeFrom: 1, stores: []},
+      {version: 5, upgradeFrom: 4, stores: []}, {version: 6, upgradeFrom: 5, stores: []}, {version: 7, upgradeFrom: 6, stores: []}, {version: 8, upgradeFrom: 7, stores: []},
     ];
     expect(() => assertProductionGraphHead(bad)).toThrowError(
-      /SCHEMA_GRAPH_HEAD_MISMATCH:2:1/u,
+      /SCHEMA_GRAPH_HEAD_MISMATCH:8:7/u,
     );
     expect(() => assertProductionGraphHead(SCHEMA_GRAPH)).not.toThrow();
     expect(() => assertProductionGraphHead([])).toThrowError(

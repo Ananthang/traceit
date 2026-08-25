@@ -46,7 +46,12 @@ export async function loadEvidenceByPath(verdict) {
       }
       throw error;
     }
-    const evidence = JSON.parse(await readFile(path, 'utf8'));
+    let evidence;
+    try {
+      evidence = JSON.parse(await readFile(path, 'utf8'));
+    } catch {
+      throw new Error(`VERDICT_EVIDENCE_CORRUPT:${path}`);
+    }
     map.set(path, {
       hash: actualHash,
       runId: evidence.run_id,

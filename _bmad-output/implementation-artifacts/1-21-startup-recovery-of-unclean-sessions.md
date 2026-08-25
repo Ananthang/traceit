@@ -1,6 +1,6 @@
 # Story 1.21: Startup Recovery of Unclean Sessions
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 

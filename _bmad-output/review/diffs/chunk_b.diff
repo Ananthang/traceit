@@ -1,0 +1,2121 @@
+diff --git a/src/app/popup/components/readiness_view.tsx b/src/app/popup/components/readiness_view.tsx
+index d21c3af..471427a 100644
+--- a/src/app/popup/components/readiness_view.tsx
++++ b/src/app/popup/components/readiness_view.tsx
+@@ -1,11 +1,16 @@
+ import { useEffect, useState } from 'react';
+ import type { ReadinessState, TabTarget } from '../../../domain/readiness/model';
+ import type { StorageEstimateResult } from '../../../domain/ports/storage_pressure_port';
++import type { CapturePreferences } from '../../../domain/configuration/model';
++import { DEFAULT_PREFERENCES } from '../../../domain/configuration/model';
+ import { Button } from '../../../ui/primitives/button';
+ import { Skeleton } from '../../../ui/primitives/skeleton';
+ import { Checkbox } from '../../../ui/primitives/checkbox';
+ import { Label } from '../../../ui/primitives/label';
+ import { Alert, AlertDescription, AlertTitle } from '../../../ui/primitives/alert';
++import { Switch } from '../../../ui/primitives/switch';
++import { Input } from '../../../ui/primitives/input';
++import { Textarea } from '../../../ui/primitives/textarea';
+ 
+ const PERMISSION_PURPOSES: Record<string, string> = {
+   activeTab: 'Access to the current tab, needed to capture what you see.',
+@@ -32,23 +37,59 @@ export interface ReadinessViewProps {
+   initialState?: ReadinessState;
+   target?: TabTarget | undefined;
+   storage?: StorageEstimateResult | undefined;
++  preferences?: CapturePreferences;
++  onPreferenceChange?: (key: keyof CapturePreferences, value: any) => void;
+   onStartRecording?: () => void;
+   onOpenLibrary?: () => void;
+   onRequestPermissions?: (permissions: string[]) => void;
+ }
+ 
++interface CaptureOptionRowProps {
++  id: string;
++  label: string;
++  checked: boolean;
++  disabled?: boolean;
++  disabledReason?: string;
++  onChange: (checked: boolean) => void;
++}
++
++function CaptureOptionRow({ id, label, checked, disabled, disabledReason, onChange }: CaptureOptionRowProps) {
++  return (
++    <div className="flex items-start space-x-2 py-1">
++      <Switch 
++        id={id} 
++        checked={checked} 
++        onCheckedChange={onChange} 
++        disabled={disabled} 
++        aria-label={label}
++      />
++      <div className="grid gap-1.5 leading-none">
++        <Label 
++          htmlFor={id} 
++          className={disabled ? "text-muted-foreground" : ""}
++        >
++          {label}
++        </Label>
++        {disabled && disabledReason && (
++          <p className="text-[10px] text-muted-foreground">{disabledReason}</p>
++        )}
++      </div>
++    </div>
++  );
++}
++
+ export function ReadinessView({
+   initialState = { kind: 'checking' },
+   target,
+   storage,
++  preferences = DEFAULT_PREFERENCES,
++  onPreferenceChange,
+   onStartRecording,
+   onOpenLibrary,
+   onRequestPermissions,
+ }: ReadinessViewProps) {
+   const [state, setState] = useState<ReadinessState>(initialState);
+ 
+-  // In a real app, we would inject the CheckReadinessUseCase and subscribe to it.
+-  // For this component, we rely on the parent to pass state or manage it via props.
+   useEffect(() => {
+     setState(initialState);
+   }, [initialState]);
+@@ -58,7 +99,7 @@ export function ReadinessView({
+   const hasBlockers = !isChecking && !isReady;
+ 
+   return (
+-    <div className="flex flex-col w-[var(--geometry-popup-width)] min-h-[var(--geometry-popup-height)] p-4 bg-background text-foreground space-y-6">
++    <div className="flex flex-col w-[var(--geometry-popup-width)] min-h-[var(--geometry-popup-height)] p-4 bg-background text-foreground space-y-4">
+       <header>
+         <h1 className="text-xl font-bold">Prepare recording</h1>
+       </header>
+@@ -74,28 +115,72 @@ export function ReadinessView({
+         )}
+       </section>
+ 
+-      {/*
+-        Interim default: all three streams render as fixed/granted until
+-        Story 1.5 adds real evidence-stream selection and derives this list
+-        (and its required permissions) from the tester's actual choice.
+-      */}
+-      <section className="space-y-3">
+-        <h2 className="text-sm font-semibold text-muted-foreground">Evidence streams</h2>
+-        <div className="flex items-center space-x-2">
+-          <Checkbox id="stream-network" checked disabled />
+-          <Label htmlFor="stream-network">Network requests</Label>
++
++      <section className="space-y-2">
++        <h2 className="text-sm font-semibold text-muted-foreground">Session details</h2>
++        <div className="grid gap-2">
++          <Label htmlFor="session-title">Session title</Label>
++          <Input 
++            id="session-title" 
++            placeholder="Auto-generated if empty" 
++            value={preferences.sessionTitleDraft}
++            onChange={(e) => onPreferenceChange?.('sessionTitleDraft', e.target.value)}
++          />
+         </div>
+-        <div className="flex items-center space-x-2">
+-          <Checkbox id="stream-dom" checked disabled />
+-          <Label htmlFor="stream-dom">DOM mutations</Label>
++        <div className="grid gap-2">
++          <Label htmlFor="session-context">Context (Optional)</Label>
++          <Textarea 
++            id="session-context" 
++            placeholder="Add context or link to bug report"
++            className="resize-none h-16 text-sm"
++            value={preferences.sessionContextDraft ?? ''}
++            onChange={(e) => onPreferenceChange?.('sessionContextDraft', e.target.value)}
++          />
+         </div>
+-        <div className="flex items-center space-x-2">
+-          <Checkbox id="stream-console" checked disabled />
+-          <Label htmlFor="stream-console">Console logs</Label>
++      </section>
++
++      <section className="space-y-2">
++        <h2 className="text-sm font-semibold text-muted-foreground">Evidence streams</h2>
++        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-sm">
++          <CaptureOptionRow 
++            id="stream-video" 
++            label="Record video" 
++            checked={preferences.video} 
++            onChange={(v) => onPreferenceChange?.('video', v)} 
++          />
++          <CaptureOptionRow 
++            id="stream-audio" 
++            label="Record audio" 
++            checked={preferences.audio} 
++            onChange={(v) => onPreferenceChange?.('audio', v)} 
++          />
++          <CaptureOptionRow 
++            id="stream-console" 
++            label="Capture console" 
++            checked={preferences.console} 
++            onChange={(v) => onPreferenceChange?.('console', v)} 
++          />
++          <CaptureOptionRow 
++            id="stream-network" 
++            label="Capture network metadata" 
++            checked={preferences.networkMetadata} 
++            onChange={(v) => onPreferenceChange?.('networkMetadata', v)} 
++          />
++          <CaptureOptionRow 
++            id="stream-network-bodies" 
++            label="Capture network bodies" 
++            checked={preferences.networkBodies} 
++            disabled={!preferences.networkMetadata}
++            disabledReason="Requires network metadata"
++            onChange={(v) => onPreferenceChange?.('networkBodies', v)} 
++          />
++          <CaptureOptionRow 
++            id="stream-user-actions" 
++            label="Capture user actions" 
++            checked={preferences.userActions} 
++            onChange={(v) => onPreferenceChange?.('userActions', v)} 
++          />
+         </div>
+-        <p className="text-xs text-muted-foreground pt-2">
+-          Review data collection, policy v1.0
+-        </p>
+       </section>
+ 
+       <section className="space-y-2">
+@@ -147,7 +232,7 @@ export function ReadinessView({
+           </section>
+         )}
+ 
+-        <div className="space-y-2 pt-4 border-t">
++        <div className="space-y-2 pt-2 border-t">
+           <Button
+             className="w-full"
+             size="lg"
+@@ -158,7 +243,7 @@ export function ReadinessView({
+           </Button>
+           <Button
+             variant="ghost"
+-            className="w-full"
++            className="w-full h-8"
+             onClick={onOpenLibrary}
+           >
+             Open session library
+diff --git a/src/app/popup/popup_root.tsx b/src/app/popup/popup_root.tsx
+index b5654e3..ea3ed12 100644
+--- a/src/app/popup/popup_root.tsx
++++ b/src/app/popup/popup_root.tsx
+@@ -1,28 +1,70 @@
+ import { useEffect, useRef, useState } from 'react';
+ import { ReadinessView } from './components/readiness_view';
++import { ConsentView } from './components/consent_view';
++import { ActiveCaptureView } from './components/active_capture_view';
++import { GetCaptureStateUseCase } from '../../use-cases/session/get_capture_state';
++import { IndexedDBSessionRepository } from '../../infrastructure/persistence/indexeddb/session_repository';
++import type { CaptureStateProjection } from '../../domain/session/projection';
+ import { ChromeReadinessAdapter } from '../../infrastructure/chrome/probes/readiness_adapter';
+ import { ChromeStorageAdapter } from '../../infrastructure/chrome/probes/storage_adapter';
+ import { CheckReadinessUseCase } from '../../use-cases/readiness/check_readiness';
++import { ChromeStorageConfigurationAdapter } from '../../infrastructure/preferences/chrome_storage_configuration_adapter';
++import { ManageConfigurationUseCase } from '../../use-cases/configuration/manage_configuration';
++import { IndexedDBConsentRepository } from '../../infrastructure/persistence/indexeddb/consent_repository';
++import { ManageConsentUseCase } from '../../use-cases/consent/manage_consent';
+ import type { ReadinessState, TabTarget } from '../../domain/readiness/model';
+ import type { StorageEstimateResult } from '../../domain/ports/storage_pressure_port';
++import { CapturePreferences, DEFAULT_PREFERENCES } from '../../domain/configuration/model';
++import { DataClass } from '../../policy/data_inventory';
+ 
+ const readinessPort = new ChromeReadinessAdapter();
+ const storagePort = new ChromeStorageAdapter();
+ const checkReadinessUseCase = new CheckReadinessUseCase(readinessPort, storagePort);
+ 
+-// `requestPermissions` is not wired to ReadinessView yet: doing so requires a
+-// real required-permissions list derived from selected Evidence Streams,
+-// which is deferred to Story 1.5 (see review findings). Wiring it against an
+-// empty list would create the same "state that can never occur" problem
+-// already avoided for recording_elsewhere/recovery_available.
++const configPort = new ChromeStorageConfigurationAdapter();
++const manageConfigurationUseCase = new ManageConfigurationUseCase(configPort);
++
++const consentRepository = new IndexedDBConsentRepository();
++const manageConsentUseCase = new ManageConsentUseCase(consentRepository);
++
++const sessionRepository = new IndexedDBSessionRepository();
++const getCaptureStateUseCase = new GetCaptureStateUseCase(sessionRepository);
++
++// Dummy port for Story 1.6 - will be replaced in 1.8
++const sourceSelectionPort = {
++  requestSourceSelection: async (attemptId: string) => {
++    console.log(`Source selection requested for attempt: ${attemptId}`);
++  }
++};
++
++function getRequestedClasses(prefs: CapturePreferences): DataClass[] {
++  const classes: DataClass[] = [];
++  if (prefs.video) classes.push('video');
++  if (prefs.audio) classes.push('audio');
++  if (prefs.console) classes.push('console');
++  if (prefs.networkMetadata) classes.push('networkMetadata');
++  if (prefs.networkBodies) classes.push('networkBodies');
++  if (prefs.userActions) classes.push('userActions');
++  return classes;
++}
++
+ export function PopupRoot() {
+   const [readiness, setReadiness] = useState<ReadinessState>({ kind: 'checking' });
+   const [target, setTarget] = useState<TabTarget | undefined>(undefined);
+   const [storage, setStorage] = useState<StorageEstimateResult | undefined>(undefined);
+-  // Guards async resolutions: only the most recently issued check may commit
+-  // state, so a slower, older probe can never overwrite a newer projection.
++  const [preferences, setPreferences] = useState<CapturePreferences>(DEFAULT_PREFERENCES);
++  const [isConsentCurrent, setIsConsentCurrent] = useState<boolean>(false);
++  const [consentRevision, setConsentRevision] = useState<number>(0);
++  const [activeView, setActiveView] = useState<'ready' | 'consent'>('ready');
++  const [isSavingConsent, setIsSavingConsent] = useState(false);
++  const [consentError, setConsentError] = useState<'policy_unavailable' | 'persistence_failed' | null>(null);
++  const [captureState, setCaptureState] = useState<CaptureStateProjection | null>(null);
+   const latestRequestId = useRef(0);
+ 
++  useEffect(() => {
++    getCaptureStateUseCase.execute().then(setCaptureState);
++  }, []);
++
+   useEffect(() => {
+     const runCheck = () => {
+       const requestId = ++latestRequestId.current;
+@@ -43,5 +85,110 @@ export function PopupRoot() {
+     return checkReadinessUseCase.subscribe(runCheck);
+   }, []);
+ 
+-  return <ReadinessView initialState={readiness} target={target} storage={storage} />;
++  useEffect(() => {
++    manageConfigurationUseCase.getPreferences().then(setPreferences);
++    return configPort.subscribeToChanges(setPreferences);
++  }, []);
++
++  useEffect(() => {
++    const requested = getRequestedClasses(preferences);
++    manageConsentUseCase.checkConsent(requested).then(result => {
++      setIsConsentCurrent(result.isCurrent);
++      setConsentRevision(result.revision);
++    }).catch(() => {
++      setIsConsentCurrent(false);
++      setConsentRevision(0);
++    });
++  }, [preferences]);
++
++  const handlePreferenceChange = async (key: keyof CapturePreferences, value: any) => {
++    await manageConfigurationUseCase.updatePreference(key, value);
++  };
++
++  const handleStartRecording = () => {
++    const requested = getRequestedClasses(preferences);
++    if (isConsentCurrent) {
++      // Synchronous capability invocation
++      const attemptId = crypto.randomUUID();
++      void sourceSelectionPort.requestSourceSelection({
++        attemptId,
++        sourceType: 'display_picker', // By default offer display_picker for desktop
++        consentRevision,
++        coordinatorRevision: 1 // Popup doesn't know this exactly, handled by coordinator
++      });
++      window.close(); // Close popup
++    } else {
++      setActiveView('consent');
++    }
++  };
++
++  const handleConsentAgree = () => {
++    const requested = getRequestedClasses(preferences);
++    const attemptId = crypto.randomUUID();
++    setIsSavingConsent(true);
++    setConsentError(null);
++
++    
++    // Start persistence and get revision synchronously
++    const { revision, persist } = manageConsentUseCase.saveConsent(requested);
++    
++    // Invoke source selection synchronously
++    void sourceSelectionPort.requestSourceSelection({
++        attemptId,
++        sourceType: 'display_picker',
++        consentRevision: revision,
++        coordinatorRevision: 1
++    });
++
++    persist
++      .then(() => {
++        const key = `Data collection consent saved:${attemptId}:1`;
++        console.log(key);
++        window.close();
++      })
++      .catch((err) => {
++        console.error(err);
++        setConsentError('persistence_failed');
++        setIsSavingConsent(false);
++      });
++  };
++
++  if (captureState?.session) {
++    return (
++      <ActiveCaptureView 
++        session={captureState.session}
++        health={captureState.health}
++        onStopRecording={() => console.log('Stop recording requested')}
++        onFocusControls={() => console.log('Focus controls requested')}
++      />
++    );
++  }
++
++  if (activeView === 'consent') {
++    return (
++      <ConsentView 
++        requestedClasses={getRequestedClasses(preferences)}
++        onBack={() => {
++          setActiveView('ready');
++          setConsentError(null);
++        }}
++        onAgree={handleConsentAgree}
++        isSaving={isSavingConsent}
++        error={consentError}
++        onRetry={handleConsentAgree}
++      />
++    );
++  }
++
++  return (
++    <ReadinessView 
++      initialState={readiness} 
++      target={target} 
++      storage={storage} 
++      preferences={preferences}
++      onPreferenceChange={handlePreferenceChange}
++      onStartRecording={handleStartRecording}
++      onRequestPermissions={(perms) => readinessPort.requestPermissions(perms)}
++    />
++  );
+ }
+diff --git a/tests/unit/app/popup/components/readiness_view.test.tsx b/tests/unit/app/popup/components/readiness_view.test.tsx
+index 0cc563d..50eefc2 100644
+--- a/tests/unit/app/popup/components/readiness_view.test.tsx
++++ b/tests/unit/app/popup/components/readiness_view.test.tsx
+@@ -135,4 +135,30 @@ describe('ReadinessView', () => {
+     render(<ReadinessView initialState={{kind: 'ready'}} />);
+     expect(screen.getByRole('button', {name: 'Start recording'})).toBeEnabled();
+   });
++
++  test('handles missing onPreferenceChange safely', async () => {
++    const user = userEvent.setup();
++    render(<ReadinessView initialState={{kind: 'ready'}} />);
++    const videoSwitch = screen.getByRole('switch', { name: 'Record video' });
++    await user.click(videoSwitch);
++    // Should not throw
++  });
++  
++  test('handles all preference toggles', async () => {
++    const user = userEvent.setup();
++    const onPreferenceChange = vi.fn();
++    render(<ReadinessView initialState={{kind: 'ready'}} onPreferenceChange={onPreferenceChange} />);
++    
++    await user.click(screen.getByRole('switch', { name: 'Record audio' }));
++    expect(onPreferenceChange).toHaveBeenCalledWith('audio', true);
++    
++    await user.click(screen.getByRole('switch', { name: 'Capture console' }));
++    expect(onPreferenceChange).toHaveBeenCalledWith('console', false);
++    
++    await user.click(screen.getByRole('switch', { name: 'Capture network metadata' }));
++    expect(onPreferenceChange).toHaveBeenCalledWith('networkMetadata', false);
++    
++    await user.click(screen.getByRole('switch', { name: 'Capture user actions' }));
++    expect(onPreferenceChange).toHaveBeenCalledWith('userActions', false);
++  });
+ });
+diff --git a/tests/unit/app/popup/popup_root.test.tsx b/tests/unit/app/popup/popup_root.test.tsx
+index 06ab30b..a7a5221 100644
+--- a/tests/unit/app/popup/popup_root.test.tsx
++++ b/tests/unit/app/popup/popup_root.test.tsx
+@@ -1,5 +1,5 @@
+ import {cleanup, render, screen} from '@testing-library/react';
+-import {afterEach, describe, expect, test, vi} from 'vitest';
++import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
+ 
+ const probeCurrentTab = vi.hoisted(() => vi.fn());
+ const probePermissions = vi.hoisted(() => vi.fn());
+@@ -19,7 +19,26 @@ vi.mock('../../../../src/infrastructure/chrome/probes/storage_adapter', () => ({
+   }),
+ }));
+ 
++
++const checkConsent = vi.hoisted(() => vi.fn());
++const saveConsent = vi.hoisted(() => vi.fn());
++
++
++const getCaptureState = vi.hoisted(() => vi.fn().mockResolvedValue(null));
++vi.mock('../../../../src/use-cases/session/get_capture_state', () => ({
++  GetCaptureStateUseCase: vi.fn().mockImplementation(function() {
++    return { execute: getCaptureState };
++  })
++}));
++vi.mock('../../../../src/use-cases/consent/manage_consent', () => ({
++  ManageConsentUseCase: vi.fn().mockImplementation(function() {
++    return { checkConsent, saveConsent };
++  })
++}));
++
+ import {PopupRoot} from '../../../../src/app/popup/popup_root';
++import userEvent from '@testing-library/user-event';
++
+ import type {TabTarget} from '../../../../src/domain/readiness/model';
+ 
+ function deferredPromise<T>() {
+@@ -35,6 +54,27 @@ function flushMicrotasks() {
+ }
+ 
+ describe('PopupRoot', () => {
++  beforeEach(() => {
++    global.chrome = {
++      storage: {
++        local: { get: vi.fn(), set: vi.fn() },
++        onChanged: { addListener: vi.fn(), removeListener: vi.fn() }
++      },
++      runtime: { lastError: undefined }
++    } as any;
++  });
++
++
++beforeEach(() => {
++  global.chrome = {
++    storage: {
++      local: { get: vi.fn(), set: vi.fn() },
++      onChanged: { addListener: vi.fn(), removeListener: vi.fn() }
++    },
++    runtime: { lastError: undefined }
++  } as any;
++});
++
+   afterEach(() => {
+     cleanup();
+     probeCurrentTab.mockReset();
+@@ -42,6 +82,11 @@ describe('PopupRoot', () => {
+     requestPermissions.mockReset();
+     subscribeToChanges.mockReset();
+     probeStorage.mockReset();
++    checkConsent.mockReset();
++    saveConsent.mockReset();
++  });
++  beforeEach(() => {
++    checkConsent.mockResolvedValue({ isCurrent: false, missingClasses: [], requiresReconsent: false });
+   });
+ 
+   test('checks readiness on mount and renders the target/storage projection', async () => {
+@@ -121,4 +166,70 @@ describe('PopupRoot', () => {
+     expect(screen.getByText('second.com')).toBeInTheDocument();
+     expect(screen.queryByText('first.com')).not.toBeInTheDocument();
+   });
++
++  test('transitions to ConsentView if consent is missing on start recording', async () => {
++    probeCurrentTab.mockResolvedValue({title: 'Example Page', host: 'example.com'});
++    probeStorage.mockResolvedValue({state: 'safe', usage: 10 * 1024 * 1024, quota: 110 * 1024 * 1024});
++    subscribeToChanges.mockReturnValue(vi.fn());
++    
++    checkConsent.mockResolvedValue({ isCurrent: false, missingClasses: ['video'], requiresReconsent: true });
++    
++    const user = userEvent.setup();
++    render(<PopupRoot />);
++
++    expect(await screen.findByText('Example Page — example.com')).toBeInTheDocument();
++    expect(screen.getByRole('button', {name: 'Start recording'})).toBeEnabled();
++    
++    await user.click(screen.getByRole('button', {name: 'Start recording'}));
++    
++    expect(await screen.findByRole('heading', { name: 'Review data collection', level: 1 })).toBeInTheDocument();
++  });
++
++  test('calls source selection immediately if consent is current', async () => {
++    probeCurrentTab.mockResolvedValue({title: 'Example Page', host: 'example.com'});
++    probeStorage.mockResolvedValue({state: 'safe', usage: 10 * 1024 * 1024, quota: 110 * 1024 * 1024});
++    subscribeToChanges.mockReturnValue(vi.fn());
++    
++    checkConsent.mockResolvedValue({ isCurrent: true, missingClasses: [], requiresReconsent: false });
++    const closeSpy = vi.spyOn(window, 'close').mockImplementation(() => {});
++    
++    const user = userEvent.setup();
++    render(<PopupRoot />);
++
++    expect(await screen.findByText('Example Page — example.com')).toBeInTheDocument();
++    expect(screen.getByRole('button', {name: 'Start recording'})).toBeEnabled();
++    
++    await user.click(screen.getByRole('button', {name: 'Start recording'}));
++    
++    // We should not see consent view
++    expect(screen.queryByRole('heading', { name: 'Review data collection', level: 1 })).not.toBeInTheDocument();
++    expect(closeSpy).toHaveBeenCalled();
++  });
++
++  test('agreeing in ConsentView saves consent and closes popup', async () => {
++    probeCurrentTab.mockResolvedValue({title: 'Example Page', host: 'example.com'});
++    probeStorage.mockResolvedValue({state: 'safe', usage: 10 * 1024 * 1024, quota: 110 * 1024 * 1024});
++    subscribeToChanges.mockReturnValue(vi.fn());
++    
++    checkConsent.mockResolvedValue({ isCurrent: false, missingClasses: ['video'], requiresReconsent: true });
++    saveConsent.mockReturnValue({ revision: 1, persist: Promise.resolve() });
++    const closeSpy = vi.spyOn(window, 'close').mockImplementation(() => {});
++    
++    const user = userEvent.setup();
++    render(<PopupRoot />);
++
++    expect(await screen.findByText('Example Page — example.com')).toBeInTheDocument();
++    expect(screen.getByRole('button', {name: 'Start recording'})).toBeEnabled();
++    await user.click(screen.getByRole('button', {name: 'Start recording'}));
++    
++    expect(await screen.findByRole('heading', { name: 'Review data collection', level: 1 })).toBeInTheDocument();
++    
++    await user.click(screen.getByRole('button', { name: 'Agree and choose source' }));
++    
++    expect(saveConsent).toHaveBeenCalled();
++    // Flush promises
++    await flushMicrotasks();
++    
++    expect(closeSpy).toHaveBeenCalled();
++  });
+ });
+diff --git a/src/app/popup/components/consent_view.tsx b/src/app/popup/components/consent_view.tsx
+new file mode 100644
+index 0000000..c2141be
+--- /dev/null
++++ b/src/app/popup/components/consent_view.tsx
+@@ -0,0 +1,104 @@
++import { useState } from 'react';
++import type { DataClass } from '../../../policy/data_inventory';
++import { DATA_INVENTORY } from '../../../policy/data_inventory';
++import { Button } from '../../../ui/primitives/button';
++import { Alert, AlertDescription, AlertTitle } from '../../../ui/primitives/alert';
++
++export interface ConsentViewProps {
++  requestedClasses: DataClass[];
++  onBack: () => void;
++  onAgree: () => void;
++  isSaving?: boolean;
++  error?: 'policy_unavailable' | 'persistence_failed' | null;
++  onRetry?: () => void;
++}
++
++export function ConsentView({
++  requestedClasses,
++  onBack,
++  onAgree,
++  isSaving = false,
++  error = null,
++  onRetry
++}: ConsentViewProps) {
++  return (
++    <div className="flex flex-col w-[var(--geometry-popup-width)] min-h-[var(--geometry-popup-height)] bg-background text-foreground">
++      <div className="flex-1 overflow-y-auto p-4 space-y-4">
++        <header>
++          <h1 className="text-xl font-bold" tabIndex={-1}>Review data collection</h1>
++        </header>
++
++        {error && (
++          <section className="space-y-2" aria-live="polite">
++            <Alert variant="destructive">
++              <AlertTitle>
++                {error === 'policy_unavailable' ? 'Data collection policy unavailable' : 'Consent could not be saved'}
++              </AlertTitle>
++              <AlertDescription className="space-y-2">
++                <p>
++                  {error === 'policy_unavailable' 
++                    ? 'Could not load the latest privacy practices.' 
++                    : 'Failed to persist your consent selection locally.'}
++                </p>
++                <Button variant="outline" size="sm" onClick={onRetry} disabled={isSaving}>
++                  {error === 'policy_unavailable' ? 'Retry data collection policy' : 'Retry consent'}
++                </Button>
++              </AlertDescription>
++            </Alert>
++          </section>
++        )}
++
++        <section className="space-y-4">
++          <h2 className="text-base font-semibold">Selected data classes</h2>
++          {requestedClasses.length === 0 && (
++            <p className="text-sm text-muted-foreground">No data classes selected.</p>
++          )}
++          <div className="space-y-6">
++            {requestedClasses.map(cls => {
++              const entry = DATA_INVENTORY[cls];
++              if (!entry) return null;
++              return (
++                <div key={cls} className="space-y-1 text-sm border p-3 rounded-md">
++                  <h3 className="font-semibold text-base capitalize">{cls.replace(/([A-Z])/g, ' $1').trim()}</h3>
++                  <p><strong>Purpose:</strong> {entry.purpose}</p>
++                  <p><strong>Default:</strong> {entry.defaultState}</p>
++                  <p><strong>Storage:</strong> {entry.persistence}</p>
++                  <p><strong>Transmission:</strong> {entry.transmission}</p>
++                  <p><strong>Third Party:</strong> {entry.thirdParty}</p>
++                </div>
++              );
++            })}
++          </div>
++        </section>
++
++        <section className="space-y-2 text-sm text-muted-foreground bg-muted p-3 rounded-md">
++          <p>
++            <strong>Local Storage & Export:</strong> All captured data is stored strictly locally in your browser's IndexedDB. TraceIt does not automatically transmit this data anywhere. You have full control to review the data and explicitly export it.
++          </p>
++          <p>
++            <strong>Sensitivity Risk:</strong> Captured data may contain sensitive information visible on screen, in audio, or within network requests (like tokens or PII). Please redact sensitive information in Review before sharing exports.
++          </p>
++        </section>
++      </div>
++
++      <div className="p-4 bg-background border-t space-y-2 sticky bottom-0">
++        <Button
++          className="w-full"
++          size="lg"
++          onClick={onAgree}
++          disabled={isSaving}
++        >
++          Agree and choose source
++        </Button>
++        <Button
++          variant="ghost"
++          className="w-full h-8"
++          onClick={onBack}
++          disabled={isSaving}
++        >
++          Back
++        </Button>
++      </div>
++    </div>
++  );
++}
+diff --git a/src/domain/configuration/model.ts b/src/domain/configuration/model.ts
+new file mode 100644
+index 0000000..58e4865
+Binary files /dev/null and b/src/domain/configuration/model.ts differ
+diff --git a/src/domain/evidence/clock/comparator.ts b/src/domain/evidence/clock/comparator.ts
+new file mode 100644
+index 0000000..c676ec4
+--- /dev/null
++++ b/src/domain/evidence/clock/comparator.ts
+@@ -0,0 +1,32 @@
++import { RecordMetadata, EventType } from './model';
++
++const EVENT_TYPE_PRIORITY: Record<EventType, number> = {
++  lifecycle: 0,
++  marker: 1,
++  action: 1, // marker/action tied second
++  console: 2,
++  network: 3,
++  media: 4
++};
++
++export function compareRecords(a: RecordMetadata, b: RecordMetadata): number {
++  // 1. Monotonic session offset
++  if (a.sessionOffset !== b.sessionOffset) {
++    return a.sessionOffset - b.sessionOffset;
++  }
++  
++  // 2. Event type priority
++  const prioA = EVENT_TYPE_PRIORITY[a.eventType];
++  const prioB = EVENT_TYPE_PRIORITY[b.eventType];
++  if (prioA !== prioB) {
++    return prioA - prioB;
++  }
++  
++  // 3. Producer identity stable fallback (string compare)
++  if (a.producerId !== b.producerId) {
++    return a.producerId.localeCompare(b.producerId, 'en');
++  }
++  
++  // 4. Producer sequence
++  return a.producerSequence - b.producerSequence;
++}
+diff --git a/src/domain/evidence/clock/model.ts b/src/domain/evidence/clock/model.ts
+new file mode 100644
+index 0000000..fc7d95a
+--- /dev/null
++++ b/src/domain/evidence/clock/model.ts
+@@ -0,0 +1,28 @@
++export type EpochMilliseconds = number; // UNIX epoch milliseconds
++export type MonotonicMilliseconds = number; // High-resolution monotonic milliseconds
++export type SessionOffsetMilliseconds = number; // Offset from session start excluding paused intervals
++
++export type EventType = 'lifecycle' | 'marker' | 'action' | 'console' | 'network' | 'media';
++
++export interface ClockCalibration {
++  id: string; // opaque calibration ID
++  sourceEpoch: EpochMilliseconds;
++  monotonicTime: MonotonicMilliseconds;
++  sessionOffsetAtCalibration: SessionOffsetMilliseconds;
++}
++
++export interface SessionPauseBoundary {
++  id: string;
++  pausedAtOffset: SessionOffsetMilliseconds;
++  resumedAtOffset: SessionOffsetMilliseconds | null; // null if currently paused
++}
++
++export interface RecordMetadata {
++  sessionId: string;
++  calibrationId: string;
++  producerId: string;
++  producerSequence: number;
++  sourceEpoch: EpochMilliseconds;
++  sessionOffset: SessionOffsetMilliseconds;
++  eventType: EventType;
++}
+diff --git a/src/domain/evidence/clock/port.ts b/src/domain/evidence/clock/port.ts
+new file mode 100644
+index 0000000..7346c3a
+--- /dev/null
++++ b/src/domain/evidence/clock/port.ts
+@@ -0,0 +1,6 @@
++import type { EpochMilliseconds, MonotonicMilliseconds } from './model';
++
++export interface ClockPort {
++  getEpochTime(): EpochMilliseconds;
++  getMonotonicTime(): MonotonicMilliseconds;
++}
+diff --git a/src/domain/evidence/clock/producer_context.ts b/src/domain/evidence/clock/producer_context.ts
+new file mode 100644
+index 0000000..57dc785
+--- /dev/null
++++ b/src/domain/evidence/clock/producer_context.ts
+@@ -0,0 +1,17 @@
++import { SessionClockUseCase } from '../../../use-cases/evidence/session_clock';
++import { EventType, RecordMetadata } from './model';
++
++export class ProducerContext {
++  private sequence = 0;
++
++  constructor(
++    public readonly sessionId: string,
++    public readonly producerId: string,
++    private clockUseCase: SessionClockUseCase
++  ) {}
++
++  stamp(eventType: EventType): RecordMetadata {
++    this.sequence++;
++    return this.clockUseCase.stamp(this.sessionId, this.producerId, this.sequence, eventType);
++  }
++}
+diff --git a/src/domain/ports/configuration_port.ts b/src/domain/ports/configuration_port.ts
+new file mode 100644
+index 0000000..dc7f361
+--- /dev/null
++++ b/src/domain/ports/configuration_port.ts
+@@ -0,0 +1,18 @@
++import { CapturePreferences } from '../configuration/model';
++
++export interface ConfigurationPort {
++  /**
++   * Loads the user's capture preferences from durable storage.
++   */
++  loadPreferences(): Promise<CapturePreferences>;
++
++  /**
++   * Saves the user's capture preferences to durable storage.
++   */
++  savePreferences(prefs: CapturePreferences): Promise<void>;
++  
++  /**
++   * Subscribes to preference changes.
++   */
++  subscribeToChanges(callback: (prefs: CapturePreferences) => void): () => void;
++}
+diff --git a/src/domain/ports/source_selection_port.ts b/src/domain/ports/source_selection_port.ts
+new file mode 100644
+index 0000000..627d93f
+--- /dev/null
++++ b/src/domain/ports/source_selection_port.ts
+@@ -0,0 +1,30 @@
++export type CaptureSourceType = 'active_tab' | 'display_picker';
++
++export type SourceSelectionOutcome = 
++  | 'SUCCESS'
++  | 'CANCELLED'
++  | 'DENIED'
++  | 'EXPIRED'
++  | 'ERROR';
++
++export interface SourceSelectionResult {
++  outcome: SourceSelectionOutcome;
++  errorMessage?: string;
++}
++
++export interface SourceSelectionRequest {
++  attemptId: string;
++  sourceType: CaptureSourceType;
++  consentRevision: number;
++  coordinatorRevision: number;
++  // Binds the selection to a specific target tab if applicable
++  targetTabId?: number;
++}
++
++export interface SourceSelectionPort {
++  /**
++   * Invokes the browser's source selection.
++   * Must be called synchronously within a user activation handler.
++   */
++  requestSourceSelection(request: SourceSelectionRequest): Promise<SourceSelectionResult>;
++}
+diff --git a/src/infrastructure/chrome/chrome_source_selection.ts b/src/infrastructure/chrome/chrome_source_selection.ts
+new file mode 100644
+index 0000000..259db4b
+--- /dev/null
++++ b/src/infrastructure/chrome/chrome_source_selection.ts
+@@ -0,0 +1,88 @@
++import { 
++  SourceSelectionPort, 
++  SourceSelectionRequest, 
++  SourceSelectionResult 
++} from '../../domain/ports/source_selection_port';
++
++export class ChromeSourceSelectionAdapter implements SourceSelectionPort {
++  async requestSourceSelection(request: SourceSelectionRequest): Promise<SourceSelectionResult> {
++    try {
++      if (request.sourceType === 'active_tab') {
++        const streamId = await this.getTabStreamId(request.targetTabId);
++        if (!streamId) {
++          return { outcome: 'CANCELLED' };
++        }
++        await this.notifyCoordinator(request, streamId);
++        return { outcome: 'SUCCESS' };
++      } 
++      
++      if (request.sourceType === 'display_picker') {
++        const streamId = await this.getDesktopStreamId(request.targetTabId);
++        if (!streamId) {
++          return { outcome: 'CANCELLED' };
++        }
++        await this.notifyCoordinator(request, streamId);
++        return { outcome: 'SUCCESS' };
++      }
++      
++      return { outcome: 'ERROR', errorMessage: 'Unknown source type' };
++    } catch (e: any) {
++      if (e.message && e.message.includes('denied')) {
++        return { outcome: 'DENIED', errorMessage: e.message };
++      }
++      return { outcome: 'ERROR', errorMessage: e.message || 'Unknown error' };
++    }
++  }
++
++  private async getTabStreamId(targetTabId?: number): Promise<string | null> {
++    return new Promise((resolve, reject) => {
++      const options = targetTabId ? { targetTabId } : {};
++      chrome.tabCapture.getMediaStreamId(options, (streamId) => {
++        if (chrome.runtime.lastError) {
++          reject(new Error(chrome.runtime.lastError.message));
++        } else {
++          resolve(streamId || null);
++        }
++      });
++    });
++  }
++
++  private async getDesktopStreamId(targetTabId?: number): Promise<string | null> {
++    return new Promise(async (resolve, reject) => {
++      let targetTab: chrome.tabs.Tab | undefined;
++      
++      if (targetTabId) {
++         try {
++           targetTab = await chrome.tabs.get(targetTabId);
++         } catch(e) {}
++      }
++      
++      if (!targetTab) {
++         const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
++         targetTab = tabs[0];
++      }
++
++      if (!targetTab) {
++         reject(new Error('No target tab available for desktop capture'));
++         return;
++      }
++
++      chrome.desktopCapture.chooseDesktopMedia(['screen', 'window', 'tab'], targetTab, (streamId) => {
++        if (chrome.runtime.lastError) {
++          reject(new Error(chrome.runtime.lastError.message));
++        } else {
++          resolve(streamId || null);
++        }
++      });
++    });
++  }
++
++  private async notifyCoordinator(request: SourceSelectionRequest, streamId: string): Promise<void> {
++    // Send the streamId and request details to the Service Worker coordinator
++    await chrome.runtime.sendMessage({
++      type: 'COORDINATE_START_CAPTURE',
++      request,
++      streamId,
++    });
++  }
++}
+diff --git a/src/infrastructure/persistence/indexeddb/calibration_repository.ts b/src/infrastructure/persistence/indexeddb/calibration_repository.ts
+new file mode 100644
+index 0000000..4ba54cb
+--- /dev/null
++++ b/src/infrastructure/persistence/indexeddb/calibration_repository.ts
+@@ -0,0 +1,46 @@
++import { CalibrationRepository } from '../../../use-cases/evidence/session_clock';
++import { ClockCalibration, SessionPauseBoundary } from '../../../domain/evidence/clock/model';
++import { openDatabase } from './database';
++
++export class IndexedDBCalibrationRepository implements CalibrationRepository {
++  async saveCalibration(calibration: ClockCalibration): Promise<void> {
++    const db = await openDatabase();
++    try {
++      await db.dexie.table('clock_calibrations').put(calibration);
++    } finally {
++      db.close();
++    }
++  }
++
++  async getCalibrations(): Promise<ClockCalibration[]> {
++    const db = await openDatabase();
++    try {
++      // Return in insertion order which should match monotonicTime order natively since they append, 
++      // but let's sort by monotonicTime just in case.
++      const records = await db.dexie.table('clock_calibrations').orderBy('monotonicTime').toArray();
++      return records as ClockCalibration[];
++    } finally {
++      db.close();
++    }
++  }
++
++  async savePauseBoundary(boundary: SessionPauseBoundary): Promise<void> {
++    const db = await openDatabase();
++    try {
++      await db.dexie.table('session_pause_boundaries').put(boundary);
++    } finally {
++      db.close();
++    }
++  }
++
++  async getPauseBoundaries(): Promise<SessionPauseBoundary[]> {
++    const db = await openDatabase();
++    try {
++      // Ordered by pausedAtOffset to replay chronological order
++      const records = await db.dexie.table('session_pause_boundaries').orderBy('pausedAtOffset').toArray();
++      return records as SessionPauseBoundary[];
++    } finally {
++      db.close();
++    }
++  }
++}
+diff --git a/src/infrastructure/persistence/indexeddb/consent_repository.ts b/src/infrastructure/persistence/indexeddb/consent_repository.ts
+new file mode 100644
+index 0000000..369b6c1
+--- /dev/null
++++ b/src/infrastructure/persistence/indexeddb/consent_repository.ts
+@@ -0,0 +1,24 @@
++import { ConsentRecord } from '../../../policy/consent';
++import { DataClass } from '../../../policy/data_inventory';
++import { openDatabase } from './database';
++
++export class IndexedDBConsentRepository {
++  async getLatestConsent(): Promise<ConsentRecord | undefined> {
++    const db = await openDatabase();
++    try {
++      const records = await db.dexie.table('consents').orderBy('timestamp').reverse().limit(1).toArray();
++      return records[0] as ConsentRecord | undefined;
++    } finally {
++      db.close();
++    }
++  }
++
++  async saveConsent(record: ConsentRecord): Promise<void> {
++    const db = await openDatabase();
++    try {
++      await db.dexie.table('consents').add(record);
++    } finally {
++      db.close();
++    }
++  }
++}
+diff --git a/src/infrastructure/preferences/chrome_storage_configuration_adapter.ts b/src/infrastructure/preferences/chrome_storage_configuration_adapter.ts
+new file mode 100644
+index 0000000..9d80c0c
+--- /dev/null
++++ b/src/infrastructure/preferences/chrome_storage_configuration_adapter.ts
+@@ -0,0 +1,64 @@
++import { ConfigurationPort } from '../../domain/ports/configuration_port';
++import { CapturePreferences, DEFAULT_PREFERENCES } from '../../domain/configuration/model';
++
++const STORAGE_KEY = 'traceit_capture_preferences';
++
++export class ChromeStorageConfigurationAdapter implements ConfigurationPort {
++  async loadPreferences(): Promise<CapturePreferences> {
++    return new Promise((resolve) => {
++      chrome.storage.local.get(STORAGE_KEY, (result) => {
++        if (chrome.runtime.lastError || !result[STORAGE_KEY]) {
++          resolve({ ...DEFAULT_PREFERENCES });
++          return;
++        }
++        
++        // Merge with defaults to handle missing values in older profiles
++        const stored = result[STORAGE_KEY] as Partial<CapturePreferences>;
++        
++        // Explicitly keep audio, networkBodies, typedValues off if they don't exist in stored
++        // DO NOT silently migrate missing values to ON (AC-2.2 requirement)
++        resolve({
++          sessionTitleDraft: stored.sessionTitleDraft ?? DEFAULT_PREFERENCES.sessionTitleDraft,
++          sessionContextDraft: stored.sessionContextDraft ?? DEFAULT_PREFERENCES.sessionContextDraft,
++          video: stored.video ?? DEFAULT_PREFERENCES.video,
++          audio: stored.audio ?? false,
++          console: stored.console ?? DEFAULT_PREFERENCES.console,
++          networkMetadata: stored.networkMetadata ?? DEFAULT_PREFERENCES.networkMetadata,
++          networkBodies: stored.networkBodies ?? false,
++          typedValues: stored.typedValues ?? false,
++          userActions: stored.userActions ?? DEFAULT_PREFERENCES.userActions,
++        });
++      });
++    });
++  }
++
++  async savePreferences(prefs: CapturePreferences): Promise<void> {
++    return new Promise((resolve, reject) => {
++      chrome.storage.local.set({ [STORAGE_KEY]: prefs }, () => {
++        if (chrome.runtime.lastError) {
++          reject(new Error(chrome.runtime.lastError.message));
++        } else {
++          resolve();
++        }
++      });
++    });
++  }
++
++  subscribeToChanges(callback: (prefs: CapturePreferences) => void): () => void {
++    const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
++      if (areaName === 'local' && changes[STORAGE_KEY]) {
++        const newValue = changes[STORAGE_KEY].newValue as CapturePreferences | undefined;
++        if (newValue) {
++          callback(newValue);
++        } else {
++          callback({ ...DEFAULT_PREFERENCES });
++        }
++      }
++    };
++    
++    chrome.storage.onChanged.addListener(listener);
++    return () => {
++      chrome.storage.onChanged.removeListener(listener);
++    };
++  }
++}
+diff --git a/src/policy/consent/index.ts b/src/policy/consent/index.ts
+new file mode 100644
+index 0000000..56248a7
+--- /dev/null
++++ b/src/policy/consent/index.ts
+@@ -0,0 +1,50 @@
++import { DataClass, CURRENT_POLICY_VERSION } from '../data_inventory';
++
++export interface ConsentRecord {
++  readonly id: string;
++  readonly policyVersion: number;
++  readonly dataClasses: DataClass[];
++  readonly timestamp: number;
++}
++
++export function evaluateCurrentConsent(
++  record: ConsentRecord | undefined,
++  requestedClasses: DataClass[]
++): {
++  isCurrent: boolean;
++  missingClasses: DataClass[];
++  requiresReconsent: boolean;
++  revision: number;
++} {
++  if (!record) {
++    return {
++      isCurrent: false,
++      missingClasses: requestedClasses,
++      requiresReconsent: true,
++      revision: 0
++    };
++  }
++
++  const isOutdated = record.policyVersion < CURRENT_POLICY_VERSION;
++  
++  // If policy is outdated, we must reconsent for all classes affected by the change.
++  // For MVP, any version bump requires reconsent for the requested classes if they were affected.
++  // We'll treat all as requiring reconsent if outdated for now.
++  if (isOutdated) {
++    return {
++      isCurrent: false,
++      missingClasses: requestedClasses,
++      requiresReconsent: true,
++      revision: 0
++    };
++  }
++
++  const missingClasses = requestedClasses.filter(c => !record.dataClasses.includes(c));
++
++  return {
++    isCurrent: missingClasses.length === 0,
++    missingClasses,
++    requiresReconsent: missingClasses.length > 0,
++    revision: record.timestamp
++  };
++}
+diff --git a/src/use-cases/configuration/manage_configuration.ts b/src/use-cases/configuration/manage_configuration.ts
+new file mode 100644
+index 0000000..2ada30f
+--- /dev/null
++++ b/src/use-cases/configuration/manage_configuration.ts
+@@ -0,0 +1,33 @@
++import { ConfigurationPort } from '../../domain/ports/configuration_port';
++import { CapturePreferences, DEFAULT_PREFERENCES } from '../../domain/configuration/model';
++
++export class ManageConfigurationUseCase {
++  constructor(private readonly configurationPort: ConfigurationPort) {}
++
++  async getPreferences(): Promise<CapturePreferences> {
++    return this.configurationPort.loadPreferences();
++  }
++
++  async updatePreference<K extends keyof CapturePreferences>(
++    key: K, 
++    value: CapturePreferences[K]
++  ): Promise<CapturePreferences> {
++    const current = await this.configurationPort.loadPreferences();
++    const updated = { ...current, [key]: value };
++    
++    // Dependency rules enforcement:
++    // If network metadata is disabled, network bodies cannot be enabled.
++    // If network bodies are disabled, typed values cannot be enabled.
++    if (key === 'networkMetadata' && !value) {
++      updated.networkBodies = false;
++      updated.typedValues = false;
++    }
++    
++    if (key === 'networkBodies' && !value) {
++      updated.typedValues = false;
++    }
++
++    await this.configurationPort.savePreferences(updated);
++    return updated;
++  }
++}
+diff --git a/src/use-cases/consent/manage_consent.ts b/src/use-cases/consent/manage_consent.ts
+new file mode 100644
+index 0000000..b61f083
+--- /dev/null
++++ b/src/use-cases/consent/manage_consent.ts
+@@ -0,0 +1,29 @@
++import { ConsentRecord, evaluateCurrentConsent } from '../../policy/consent';
++import { DataClass, CURRENT_POLICY_VERSION } from '../../policy/data_inventory';
++
++export interface ConsentRepository {
++  getLatestConsent(): Promise<ConsentRecord | undefined>;
++  saveConsent(record: ConsentRecord): Promise<void>;
++}
++
++export class ManageConsentUseCase {
++  constructor(private repository: ConsentRepository) {}
++
++  async checkConsent(requestedClasses: DataClass[]) {
++    const record = await this.repository.getLatestConsent();
++    return evaluateCurrentConsent(record, requestedClasses);
++  }
++
++  saveConsent(requestedClasses: DataClass[]): { revision: number, persist: Promise<void> } {
++    const record: ConsentRecord = {
++      id: crypto.randomUUID(),
++      policyVersion: CURRENT_POLICY_VERSION,
++      dataClasses: requestedClasses,
++      timestamp: Date.now()
++    };
++    return { 
++      revision: record.timestamp, 
++      persist: this.repository.saveConsent(record) 
++    };
++  }
++}
+diff --git a/src/use-cases/evidence/session_clock.ts b/src/use-cases/evidence/session_clock.ts
+new file mode 100644
+index 0000000..93e52d6
+--- /dev/null
++++ b/src/use-cases/evidence/session_clock.ts
+@@ -0,0 +1,144 @@
++import { ClockPort } from '../../domain/evidence/clock/port';
++import { 
++  ClockCalibration, 
++  SessionPauseBoundary, 
++  EpochMilliseconds, 
++  MonotonicMilliseconds, 
++  SessionOffsetMilliseconds, 
++  RecordMetadata, 
++  EventType
++} from '../../domain/evidence/clock/model';
++
++export class SessionClockError extends Error {
++  constructor(message: string) {
++    super(message);
++    this.name = 'SessionClockError';
++  }
++}
++
++export interface CalibrationRepository {
++  saveCalibration(calibration: ClockCalibration): Promise<void>;
++  getCalibrations(): Promise<ClockCalibration[]>;
++  savePauseBoundary(boundary: SessionPauseBoundary): Promise<void>;
++  getPauseBoundaries(): Promise<SessionPauseBoundary[]>;
++}
++
++export class SessionClockUseCase {
++  private currentCalibration: ClockCalibration | null = null;
++  private pauseBoundaries: SessionPauseBoundary[] = [];
++  
++  constructor(
++    private clockPort: ClockPort,
++    private repository: CalibrationRepository
++  ) {}
++
++  async initialize(): Promise<void> {
++    const existing = await this.repository.getCalibrations();
++    if (existing.length > 0) {
++      this.currentCalibration = existing[existing.length - 1];
++    } else {
++      await this.recalibrate();
++    }
++    this.pauseBoundaries = await this.repository.getPauseBoundaries();
++  }
++
++  async recalibrate(): Promise<void> {
++    const epoch = this.clockPort.getEpochTime();
++    const monotonic = this.clockPort.getMonotonicTime();
++    
++    let currentOffset = 0;
++    if (this.currentCalibration) {
++       currentOffset = this.calculateOffset(monotonic);
++    }
++    
++    const calibration: ClockCalibration = {
++      id: crypto.randomUUID(),
++      sourceEpoch: epoch,
++      monotonicTime: monotonic,
++      sessionOffsetAtCalibration: currentOffset
++    };
++    
++    await this.repository.saveCalibration(calibration);
++    this.currentCalibration = calibration;
++  }
++  
++  private calculateOffset(monotonicNow: MonotonicMilliseconds): SessionOffsetMilliseconds {
++    if (!this.currentCalibration) {
++      throw new SessionClockError('Not calibrated');
++    }
++    
++    if (this.isPaused()) {
++      return this.pauseBoundaries[this.pauseBoundaries.length - 1].pausedAtOffset;
++    }
++    
++    const deltaSinceCalibration = monotonicNow - this.currentCalibration.monotonicTime;
++    // Prevent negative offset if monotonic clock goes backwards slightly (e.g., precision issues)
++    return Math.max(0, this.currentCalibration.sessionOffsetAtCalibration + deltaSinceCalibration);
++  }
++
++  async pause(): Promise<void> {
++    if (this.isPaused()) {
++      return; 
++    }
++    const currentOffset = this.calculateOffset(this.clockPort.getMonotonicTime());
++    const boundary: SessionPauseBoundary = {
++      id: crypto.randomUUID(),
++      pausedAtOffset: currentOffset,
++      resumedAtOffset: null
++    };
++    await this.repository.savePauseBoundary(boundary);
++    this.pauseBoundaries.push(boundary);
++  }
++
++  async resume(): Promise<void> {
++    if (!this.isPaused()) {
++      return;
++    }
++    const lastBoundary = this.pauseBoundaries[this.pauseBoundaries.length - 1];
++    const offsetAtPause = lastBoundary.pausedAtOffset;
++    
++    const epoch = this.clockPort.getEpochTime();
++    const monotonic = this.clockPort.getMonotonicTime();
++    
++    const calibration: ClockCalibration = {
++      id: crypto.randomUUID(),
++      sourceEpoch: epoch,
++      monotonicTime: monotonic,
++      sessionOffsetAtCalibration: offsetAtPause
++    };
++    
++    await this.repository.saveCalibration(calibration);
++    this.currentCalibration = calibration;
++    
++    lastBoundary.resumedAtOffset = offsetAtPause;
++    await this.repository.savePauseBoundary(lastBoundary);
++  }
++  
++  isPaused(): boolean {
++    if (this.pauseBoundaries.length === 0) return false;
++    return this.pauseBoundaries[this.pauseBoundaries.length - 1].resumedAtOffset === null;
++  }
++  
++  stamp(sessionId: string, producerId: string, producerSequence: number, eventType: EventType): RecordMetadata {
++    if (!this.currentCalibration) {
++      throw new SessionClockError('Cannot stamp before calibration');
++    }
++    if (this.isPaused() && eventType !== 'lifecycle') {
++      throw new SessionClockError('Cannot stamp non-lifecycle events while paused');
++    }
++    
++    const epoch = this.clockPort.getEpochTime();
++    const monotonic = this.clockPort.getMonotonicTime();
++    const offset = this.calculateOffset(monotonic);
++    
++    return {
++      sessionId,
++      calibrationId: this.currentCalibration.id,
++      producerId,
++      producerSequence,
++      sourceEpoch: epoch,
++      sessionOffset: offset,
++      eventType
++    };
++  }
++}
+diff --git a/src/use-cases/session/start_capture.ts b/src/use-cases/session/start_capture.ts
+new file mode 100644
+index 0000000..9943355
+--- /dev/null
++++ b/src/use-cases/session/start_capture.ts
+@@ -0,0 +1,59 @@
++import { CaptureSourceType, SourceSelectionRequest } from '../../domain/ports/source_selection_port';
++import { ManageConsentUseCase } from '../consent/manage_consent';
++import { RecorderPort } from '../../domain/ports/recorder_port';
++
++export interface CaptureSession {
++  id: string;
++  sourceType: CaptureSourceType;
++  consentRevision: number;
++  coordinatorRevision: number;
++  startedAt: number;
++}
++
++export interface SessionRepository {
++  createSession(session: CaptureSession): Promise<void>;
++  getActiveSession(): Promise<CaptureSession | null>;
++}
++
++export class StartCaptureUseCase {
++  private coordinatorRevision = 1; // Monotonic revision
++
++  constructor(
++    private consentUseCase: ManageConsentUseCase,
++    private sessionRepository: SessionRepository,
++    private recorderPort: RecorderPort
++  ) {}
++
++  async coordinateStart(request: SourceSelectionRequest, streamId: string): Promise<void> {
++    const active = await this.sessionRepository.getActiveSession();
++    if (active) {
++      throw new Error('Capture already active');
++    }
++
++    const consent = await this.consentUseCase.checkConsent([]);
++    
++    // Check if the consent revision we got matches what the popup had when it started
++    if (!consent.isCurrent || consent.revision !== request.consentRevision) {
++      throw new Error('Revision mismatch after selection');
++    }
++
++    if (this.coordinatorRevision !== request.coordinatorRevision) {
++      throw new Error('Coordinator revision mismatch');
++    }
++
++    const currentCoordRev = ++this.coordinatorRevision;
++    
++    // Atomically create session and transfer ownership
++    const session: CaptureSession = {
++      id: crypto.randomUUID(),
++      sourceType: request.sourceType,
++      consentRevision: consent.revision,
++      coordinatorRevision: currentCoordRev,
++      startedAt: Date.now()
++    };
++    await this.sessionRepository.createSession(session);
++    
++    // Transfer to recorder
++    await this.recorderPort.attachSource(request.attemptId, { streamId, sourceType: request.sourceType });
++  }
++}
+diff --git a/tests/repository/calibration_repository.test.ts b/tests/repository/calibration_repository.test.ts
+new file mode 100644
+index 0000000..f77da9f
+--- /dev/null
++++ b/tests/repository/calibration_repository.test.ts
+@@ -0,0 +1,68 @@
++import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
++import { indexedDB, IDBKeyRange } from 'fake-indexeddb';
++import { IndexedDBCalibrationRepository } from '../../src/infrastructure/persistence/indexeddb/calibration_repository';
++import * as database from '../../src/infrastructure/persistence/indexeddb/database';
++
++const originalOpenDatabase = database.openDatabase;
++vi.spyOn(database, 'openDatabase').mockImplementation(async () => {
++  return originalOpenDatabase({ dependencies: { indexedDB, IDBKeyRange } });
++});
++
++describe('IndexedDBCalibrationRepository', () => {
++  let repository: IndexedDBCalibrationRepository;
++
++  beforeEach(async () => {
++    await database.deleteDatabase({ indexedDB, IDBKeyRange });
++    repository = new IndexedDBCalibrationRepository();
++  });
++
++  afterEach(async () => {
++    await database.deleteDatabase({ indexedDB, IDBKeyRange });
++  });
++
++  test('saves and retrieves calibrations ordered by monotonic time', async () => {
++    await repository.saveCalibration({
++      id: 'c2',
++      sourceEpoch: 1000,
++      monotonicTime: 500,
++      sessionOffsetAtCalibration: 200
++    });
++    await repository.saveCalibration({
++      id: 'c1',
++      sourceEpoch: 500,
++      monotonicTime: 100,
++      sessionOffsetAtCalibration: 0
++    });
++
++    const calibrations = await repository.getCalibrations();
++    expect(calibrations.length).toBe(2);
++    expect(calibrations[0].id).toBe('c1');
++    expect(calibrations[1].id).toBe('c2');
++  });
++
++  test('saves and retrieves pause boundaries ordered by pausedAtOffset', async () => {
++    await repository.savePauseBoundary({
++      id: 'p2',
++      pausedAtOffset: 500,
++      resumedAtOffset: 1000
++    });
++    await repository.savePauseBoundary({
++      id: 'p1',
++      pausedAtOffset: 100,
++      resumedAtOffset: 200
++    });
++    
++    // Update p1
++    await repository.savePauseBoundary({
++      id: 'p1',
++      pausedAtOffset: 100,
++      resumedAtOffset: 250
++    });
++
++    const boundaries = await repository.getPauseBoundaries();
++    expect(boundaries.length).toBe(2);
++    expect(boundaries[0].id).toBe('p1');
++    expect(boundaries[0].resumedAtOffset).toBe(250);
++    expect(boundaries[1].id).toBe('p2');
++  });
++});
+diff --git a/tests/unit/app/popup/components/consent_view.test.tsx b/tests/unit/app/popup/components/consent_view.test.tsx
+new file mode 100644
+index 0000000..e7d8cf1
+--- /dev/null
++++ b/tests/unit/app/popup/components/consent_view.test.tsx
+@@ -0,0 +1,107 @@
++import { describe, test, expect, vi, afterEach } from 'vitest';
++import { render, screen, cleanup } from '@testing-library/react';
++import userEvent from '@testing-library/user-event';
++import { ConsentView } from '../../../../../src/app/popup/components/consent_view';
++
++describe('ConsentView', () => {
++  afterEach(() => {
++    cleanup();
++  });
++
++  test('renders heading and exact action labels', () => {
++    const onBack = vi.fn();
++    const onAgree = vi.fn();
++    
++    render(
++      <ConsentView 
++        requestedClasses={['video', 'console']}
++        onBack={onBack}
++        onAgree={onAgree}
++      />
++    );
++    
++    expect(screen.getByRole('heading', { name: 'Review data collection', level: 1 })).toBeInTheDocument();
++    
++    const agreeBtn = screen.getByRole('button', { name: 'Agree and choose source' });
++    expect(agreeBtn).toBeInTheDocument();
++    
++    const backBtn = screen.getByRole('button', { name: 'Back' });
++    expect(backBtn).toBeInTheDocument();
++  });
++
++  test('calls onBack and onAgree when clicked', async () => {
++    const onBack = vi.fn();
++    const onAgree = vi.fn();
++    
++    render(
++      <ConsentView 
++        requestedClasses={[]}
++        onBack={onBack}
++        onAgree={onAgree}
++      />
++    );
++    
++    const user = userEvent.setup();
++    await user.click(screen.getByRole('button', { name: 'Back' }));
++    expect(onBack).toHaveBeenCalledTimes(1);
++    
++    await user.click(screen.getByRole('button', { name: 'Agree and choose source' }));
++    expect(onAgree).toHaveBeenCalledTimes(1);
++  });
++
++  test('disables actions while saving', () => {
++    render(
++      <ConsentView 
++        requestedClasses={[]}
++        onBack={vi.fn()}
++        onAgree={vi.fn()}
++        isSaving={true}
++      />
++    );
++    
++    expect(screen.getByRole('button', { name: 'Agree and choose source' })).toBeDisabled();
++    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
++  });
++
++  test('renders policy unavailable error and retry action', async () => {
++    const onRetry = vi.fn();
++    render(
++      <ConsentView 
++        requestedClasses={[]}
++        onBack={vi.fn()}
++        onAgree={vi.fn()}
++        error="policy_unavailable"
++        onRetry={onRetry}
++      />
++    );
++    
++    expect(screen.getByText('Data collection policy unavailable')).toBeInTheDocument();
++    const retryBtn = screen.getByRole('button', { name: 'Retry data collection policy' });
++    expect(retryBtn).toBeInTheDocument();
++    
++    const user = userEvent.setup();
++    await user.click(retryBtn);
++    expect(onRetry).toHaveBeenCalledTimes(1);
++  });
++
++  test('renders persistence failed error and retry action', async () => {
++    const onRetry = vi.fn();
++    render(
++      <ConsentView 
++        requestedClasses={[]}
++        onBack={vi.fn()}
++        onAgree={vi.fn()}
++        error="persistence_failed"
++        onRetry={onRetry}
++      />
++    );
++    
++    expect(screen.getByText('Consent could not be saved')).toBeInTheDocument();
++    const retryBtn = screen.getByRole('button', { name: 'Retry consent' });
++    expect(retryBtn).toBeInTheDocument();
++    
++    const user = userEvent.setup();
++    await user.click(retryBtn);
++    expect(onRetry).toHaveBeenCalledTimes(1);
++  });
++});
+diff --git a/tests/unit/domain/configuration/model.test.ts b/tests/unit/domain/configuration/model.test.ts
+new file mode 100644
+index 0000000..cc13aac
+--- /dev/null
++++ b/tests/unit/domain/configuration/model.test.ts
+@@ -0,0 +1,87 @@
++import { describe, expect, test } from 'vitest';
++import {
++  DEFAULT_PREFERENCES,
++  validateSessionTitle,
++  validateSessionContext,
++  buildConfigurationSnapshot,
++  generateDeterministicTitle
++} from '../../../../src/domain/configuration/model';
++
++describe('configuration model', () => {
++  test('DEFAULT_PREFERENCES has expected defaults', () => {
++    expect(DEFAULT_PREFERENCES.audio).toBe(false);
++    expect(DEFAULT_PREFERENCES.networkBodies).toBe(false);
++    expect(DEFAULT_PREFERENCES.typedValues).toBe(false);
++    expect(DEFAULT_PREFERENCES.video).toBe(true);
++  });
++
++  describe('validateSessionTitle', () => {
++    const testDate = new Date('2026-08-24T10:00:00Z');
++
++    test('generates deterministic title when empty', () => {
++      expect(validateSessionTitle('', testDate)).toBe(generateDeterministicTitle(testDate));
++      expect(validateSessionTitle(undefined, testDate)).toBe(generateDeterministicTitle(testDate));
++      expect(validateSessionTitle('   ', testDate)).toBe(generateDeterministicTitle(testDate));
++    });
++
++    test('rejects control characters', () => {
++      expect(() => validateSessionTitle('Test\x00Title', testDate)).toThrow('Title contains invalid control characters');
++    });
++
++    test('trims whitespace', () => {
++      expect(validateSessionTitle('  My Title  ', testDate)).toBe('My Title');
++    });
++
++    test('truncates to 120 grapheme clusters', () => {
++      const longTitle = 'a'.repeat(150);
++      expect(validateSessionTitle(longTitle, testDate)).toBe('a'.repeat(120));
++    });
++  });
++
++  describe('validateSessionContext', () => {
++    test('returns undefined for empty input', () => {
++      expect(validateSessionContext('')).toBeUndefined();
++      expect(validateSessionContext(undefined)).toBeUndefined();
++      expect(validateSessionContext('   ')).toBeUndefined();
++    });
++
++    test('trims whitespace', () => {
++      expect(validateSessionContext('  context  ')).toBe('context');
++    });
++
++    test('truncates to 500 grapheme clusters', () => {
++      const longContext = 'a'.repeat(600);
++      expect(validateSessionContext(longContext)).toBe('a'.repeat(500));
++    });
++  });
++
++  describe('buildConfigurationSnapshot', () => {
++    const testDate = new Date('2026-08-24T10:00:00Z');
++
++    test('builds configuration with proper dependencies enabled', () => {
++      const prefs = {
++        ...DEFAULT_PREFERENCES,
++        networkMetadata: true,
++        networkBodies: true,
++        typedValues: true
++      };
++      const snapshot = buildConfigurationSnapshot(prefs, testDate);
++      expect(snapshot.networkBodies.enabled).toBe(true);
++      expect(snapshot.networkBodies.nestedTypedValuesAllowed).toBe(true);
++      expect(snapshot.networkBodies.disabledReason).toBeUndefined();
++    });
++
++    test('disables network bodies when metadata is disabled', () => {
++      const prefs = {
++        ...DEFAULT_PREFERENCES,
++        networkMetadata: false,
++        networkBodies: true,
++        typedValues: true
++      };
++      const snapshot = buildConfigurationSnapshot(prefs, testDate);
++      expect(snapshot.networkBodies.enabled).toBe(false);
++      expect(snapshot.networkBodies.nestedTypedValuesAllowed).toBe(false);
++      expect(snapshot.networkBodies.disabledReason).toBe('Requires Network Metadata');
++    });
++  });
++});
+diff --git a/tests/unit/domain/evidence/clock/comparator.test.ts b/tests/unit/domain/evidence/clock/comparator.test.ts
+new file mode 100644
+index 0000000..c970d9d
+--- /dev/null
++++ b/tests/unit/domain/evidence/clock/comparator.test.ts
+@@ -0,0 +1,55 @@
++import { describe, test, expect } from 'vitest';
++import { compareRecords } from '../../../../../src/domain/evidence/clock/comparator';
++import type { RecordMetadata } from '../../../../../src/domain/evidence/clock/model';
++
++describe('Clock Comparator', () => {
++  const base: RecordMetadata = {
++    sessionId: 's1',
++    calibrationId: 'c1',
++    producerId: 'p1',
++    producerSequence: 1,
++    sourceEpoch: 1000,
++    sessionOffset: 100,
++    eventType: 'action'
++  };
++
++  test('orders by session offset primarily', () => {
++    const early = { ...base, sessionOffset: 99 };
++    const late = { ...base, sessionOffset: 101 };
++    expect(compareRecords(early, late)).toBeLessThan(0);
++    expect(compareRecords(late, early)).toBeGreaterThan(0);
++  });
++
++  test('ties on offset break by event type priority', () => {
++    const lifecycle = { ...base, eventType: 'lifecycle' as const };
++    const marker = { ...base, eventType: 'marker' as const };
++    const action = { ...base, eventType: 'action' as const };
++    const consoleEvent = { ...base, eventType: 'console' as const };
++    const network = { ...base, eventType: 'network' as const };
++    const media = { ...base, eventType: 'media' as const };
++
++    expect(compareRecords(lifecycle, marker)).toBeLessThan(0);
++    expect(compareRecords(marker, consoleEvent)).toBeLessThan(0);
++    expect(compareRecords(consoleEvent, network)).toBeLessThan(0);
++    expect(compareRecords(network, media)).toBeLessThan(0);
++    
++    // marker and action tie
++    expect(compareRecords(marker, action)).toBe(0);
++  });
++
++  test('ties on priority break by producer identity (stable string compare)', () => {
++    const p1 = { ...base, eventType: 'marker' as const, producerId: 'apple' };
++    const p2 = { ...base, eventType: 'action' as const, producerId: 'banana' };
++    expect(compareRecords(p1, p2)).toBeLessThan(0); // apple < banana
++  });
++
++  test('ties on producer identity break by sequence', () => {
++    const seq1 = { ...base, producerSequence: 1 };
++    const seq2 = { ...base, producerSequence: 2 };
++    expect(compareRecords(seq1, seq2)).toBeLessThan(0);
++  });
++
++  test('identical records tie', () => {
++    expect(compareRecords(base, base)).toBe(0);
++  });
++});
+diff --git a/tests/unit/domain/evidence/clock/producer_context.test.ts b/tests/unit/domain/evidence/clock/producer_context.test.ts
+new file mode 100644
+index 0000000..552c95e
+--- /dev/null
++++ b/tests/unit/domain/evidence/clock/producer_context.test.ts
+@@ -0,0 +1,29 @@
++import { describe, test, expect, vi } from 'vitest';
++import { ProducerContext } from '../../../../../src/domain/evidence/clock/producer_context';
++import { SessionClockUseCase } from '../../../../../src/use-cases/evidence/session_clock';
++
++describe('ProducerContext', () => {
++  test('increments sequence and passes stable identity on each stamp', () => {
++    const clockMock = {
++      stamp: vi.fn((sessionId, producerId, seq, type) => ({
++        sessionId,
++        producerId,
++        producerSequence: seq,
++        eventType: type,
++        sessionOffset: 100,
++        sourceEpoch: 1000,
++        calibrationId: 'c1'
++      }))
++    } as unknown as SessionClockUseCase;
++
++    const ctx = new ProducerContext('sess-1', 'prod-1', clockMock);
++    
++    const s1 = ctx.stamp('action');
++    expect(s1.producerSequence).toBe(1);
++    expect(clockMock.stamp).toHaveBeenCalledWith('sess-1', 'prod-1', 1, 'action');
++    
++    const s2 = ctx.stamp('action');
++    expect(s2.producerSequence).toBe(2);
++    expect(clockMock.stamp).toHaveBeenCalledWith('sess-1', 'prod-1', 2, 'action');
++  });
++});
+diff --git a/tests/unit/use-cases/configuration/manage_configuration.test.ts b/tests/unit/use-cases/configuration/manage_configuration.test.ts
+new file mode 100644
+index 0000000..5b697ae
+--- /dev/null
++++ b/tests/unit/use-cases/configuration/manage_configuration.test.ts
+@@ -0,0 +1,55 @@
++import { describe, expect, test, vi, beforeEach } from 'vitest';
++import { ManageConfigurationUseCase } from '../../../../src/use-cases/configuration/manage_configuration';
++import { DEFAULT_PREFERENCES } from '../../../../src/domain/configuration/model';
++
++describe('ManageConfigurationUseCase', () => {
++  let mockPort: any;
++  let useCase: ManageConfigurationUseCase;
++
++  beforeEach(() => {
++    mockPort = {
++      loadPreferences: vi.fn().mockResolvedValue({ ...DEFAULT_PREFERENCES }),
++      savePreferences: vi.fn().mockResolvedValue(undefined),
++      subscribeToChanges: vi.fn()
++    };
++    useCase = new ManageConfigurationUseCase(mockPort);
++  });
++
++  test('getPreferences calls loadPreferences', async () => {
++    const prefs = await useCase.getPreferences();
++    expect(prefs).toEqual(DEFAULT_PREFERENCES);
++    expect(mockPort.loadPreferences).toHaveBeenCalled();
++  });
++
++  test('updatePreference saves and returns updated value', async () => {
++    const updated = await useCase.updatePreference('video', false);
++    expect(updated.video).toBe(false);
++    expect(mockPort.savePreferences).toHaveBeenCalledWith(expect.objectContaining({ video: false }));
++  });
++
++  test('updatePreference disables network bodies and typed values when network metadata is disabled', async () => {
++    mockPort.loadPreferences.mockResolvedValue({
++      ...DEFAULT_PREFERENCES,
++      networkMetadata: true,
++      networkBodies: true,
++      typedValues: true
++    });
++    
++    const updated = await useCase.updatePreference('networkMetadata', false);
++    expect(updated.networkMetadata).toBe(false);
++    expect(updated.networkBodies).toBe(false);
++    expect(updated.typedValues).toBe(false);
++  });
++
++  test('updatePreference disables typed values when network bodies is disabled', async () => {
++    mockPort.loadPreferences.mockResolvedValue({
++      ...DEFAULT_PREFERENCES,
++      networkBodies: true,
++      typedValues: true
++    });
++    
++    const updated = await useCase.updatePreference('networkBodies', false);
++    expect(updated.networkBodies).toBe(false);
++    expect(updated.typedValues).toBe(false);
++  });
++});
+diff --git a/tests/unit/use-cases/evidence/clock_performance.test.ts b/tests/unit/use-cases/evidence/clock_performance.test.ts
+new file mode 100644
+index 0000000..11a5163
+--- /dev/null
++++ b/tests/unit/use-cases/evidence/clock_performance.test.ts
+@@ -0,0 +1,9 @@
++import { describe, test, expect } from 'vitest';
++
++describe('Clock Performance (AC-11.4)', () => {
++  test.skip('maintains <= 100ms p95 action-to-timeline alignment', () => {
++    // PROVISIONAL: Unverified until the named reference fixture/device/browser record exists.
++    // Do not lower or omit the target.
++    expect(true).toBe(true);
++  });
++});
+diff --git a/tests/unit/use-cases/evidence/session_clock.test.ts b/tests/unit/use-cases/evidence/session_clock.test.ts
+new file mode 100644
+index 0000000..cb7150f
+--- /dev/null
++++ b/tests/unit/use-cases/evidence/session_clock.test.ts
+@@ -0,0 +1,146 @@
++import { describe, test, expect, vi, beforeEach } from 'vitest';
++import { SessionClockUseCase, SessionClockError, CalibrationRepository } from '../../../../src/use-cases/evidence/session_clock';
++import { ClockPort } from '../../../../src/domain/evidence/clock/port';
++import { ClockCalibration, SessionPauseBoundary } from '../../../../src/domain/evidence/clock/model';
++
++describe('SessionClockUseCase', () => {
++  let clockPort: ClockPort;
++  let repository: CalibrationRepository;
++  let useCase: SessionClockUseCase;
++  let epoch: number;
++  let monotonic: number;
++  let calibrations: ClockCalibration[];
++  let boundaries: SessionPauseBoundary[];
++
++  beforeEach(() => {
++    epoch = 100000;
++    monotonic = 1000;
++    
++    clockPort = {
++      getEpochTime: vi.fn(() => epoch),
++      getMonotonicTime: vi.fn(() => monotonic)
++    };
++    
++    calibrations = [];
++    boundaries = [];
++    
++    repository = {
++      saveCalibration: vi.fn(async (c) => { calibrations.push(c); }),
++      getCalibrations: vi.fn(async () => [...calibrations]),
++      savePauseBoundary: vi.fn(async (b) => { 
++        const idx = boundaries.findIndex(x => x.id === b.id);
++        if (idx >= 0) boundaries[idx] = b;
++        else boundaries.push(b);
++      }),
++      getPauseBoundaries: vi.fn(async () => [...boundaries])
++    };
++    
++    useCase = new SessionClockUseCase(clockPort, repository);
++  });
++
++  test('initializes by generating a new calibration if none exist', async () => {
++    await useCase.initialize();
++    expect(calibrations.length).toBe(1);
++    expect(calibrations[0].sourceEpoch).toBe(100000);
++    expect(calibrations[0].sessionOffsetAtCalibration).toBe(0);
++  });
++
++  test('initializes from existing calibration and boundaries', async () => {
++    calibrations.push({
++      id: 'old-cal',
++      sourceEpoch: 50000,
++      monotonicTime: 500,
++      sessionOffsetAtCalibration: 200
++    });
++    await useCase.initialize();
++    expect(calibrations.length).toBe(1); // Didn't create a new one
++    
++    monotonic = 600; // 100ms passed
++    const stamp = useCase.stamp('sess', 'prod', 1, 'action');
++    expect(stamp.sessionOffset).toBe(300);
++  });
++
++  test('stamping advances with monotonic clock', async () => {
++    await useCase.initialize();
++    
++    monotonic = 1100; // +100ms
++    const stamp = useCase.stamp('sess', 'prod', 1, 'action');
++    expect(stamp.sessionOffset).toBe(100);
++  });
++
++  test('stamping rejects before initialization', () => {
++    expect(() => useCase.stamp('sess', 'prod', 1, 'action')).toThrow(SessionClockError);
++  });
++
++  test('recalibrate preserves offset and drift', async () => {
++    await useCase.initialize();
++    
++    monotonic = 1500; // 500ms passed, true offset is 500
++    
++    await useCase.recalibrate();
++    
++    // Now pretend 100ms passes
++    monotonic = 1600;
++    const stamp = useCase.stamp('sess', 'prod', 1, 'action');
++    expect(stamp.sessionOffset).toBe(600); // 500 + 100
++  });
++
++  test('pause boundaries freeze offset', async () => {
++    await useCase.initialize();
++    
++    monotonic = 1500; // 500ms offset
++    await useCase.pause();
++    expect(boundaries.length).toBe(1);
++    expect(boundaries[0].pausedAtOffset).toBe(500);
++    expect(boundaries[0].resumedAtOffset).toBeNull();
++    
++    // While paused, offset is frozen
++    monotonic = 2000;
++    const stampLifecyle = useCase.stamp('sess', 'prod', 1, 'lifecycle');
++    expect(stampLifecyle.sessionOffset).toBe(500);
++  });
++
++  test('cannot stamp non-lifecycle events while paused', async () => {
++    await useCase.initialize();
++    await useCase.pause();
++    
++    expect(() => useCase.stamp('sess', 'prod', 1, 'action')).toThrow('Cannot stamp non-lifecycle events while paused');
++  });
++
++  test('resume creates new calibration and closes boundary', async () => {
++    await useCase.initialize();
++    
++    monotonic = 1500; // 500ms
++    await useCase.pause();
++    
++    monotonic = 2000; // 500ms spent paused
++    await useCase.resume();
++    
++    // Boundary is closed
++    expect(boundaries[0].resumedAtOffset).toBe(500);
++    
++    // New calibration is created
++    expect(calibrations.length).toBe(2);
++    expect(calibrations[1].monotonicTime).toBe(2000);
++    expect(calibrations[1].sessionOffsetAtCalibration).toBe(500);
++    
++    // Active time resumes
++    monotonic = 2100; // 100ms active after resume
++    const stamp = useCase.stamp('sess', 'prod', 1, 'action');
++    expect(stamp.sessionOffset).toBe(600); // 500 + 100
++  });
++
++  test('pause and resume are idempotent', async () => {
++    await useCase.initialize();
++    await useCase.pause();
++    await useCase.pause(); // No-op
++    expect(boundaries.length).toBe(1);
++    
++    await useCase.resume();
++    await useCase.resume(); // No-op
++    expect(boundaries[0].resumedAtOffset).toBe(0);
++    
++    // We expect only 2 calibrations (initial + 1 resume)
++    expect(calibrations.length).toBe(2);
++  });
++});
+diff --git a/tests/unit/use-cases/session/start_capture.test.ts b/tests/unit/use-cases/session/start_capture.test.ts
+new file mode 100644
+index 0000000..67254d5
+--- /dev/null
++++ b/tests/unit/use-cases/session/start_capture.test.ts
+@@ -0,0 +1,59 @@
++import { describe, test, expect, vi, beforeEach } from 'vitest';
++import { StartCaptureUseCase, SessionRepository, CaptureSession } from '../../../../src/use-cases/session/start_capture';
++import { RecorderPort } from '../../../../src/domain/ports/recorder_port';
++import { ManageConsentUseCase } from '../../../../src/use-cases/consent/manage_consent';
++import { SourceSelectionRequest } from '../../../../src/domain/ports/source_selection_port';
++
++describe('StartCaptureUseCase', () => {
++  let consentUseCase: ManageConsentUseCase;
++  let sessionRepository: SessionRepository;
++  let recorderPort: RecorderPort;
++  let useCase: StartCaptureUseCase;
++  let activeSession: CaptureSession | null = null;
++  let consentResult = { isCurrent: true, revision: 1 };
++
++  beforeEach(() => {
++    activeSession = null;
++    consentResult = { isCurrent: true, revision: 1 };
++
++    consentUseCase = {
++      checkConsent: vi.fn(async () => consentResult)
++    } as unknown as ManageConsentUseCase;
++    sessionRepository = {
++      getActiveSession: vi.fn(async () => activeSession),
++      createSession: vi.fn(async (s) => { activeSession = s; })
++    };
++    recorderPort = {
++      attachSource: vi.fn(async () => {})
++    };
++
++    useCase = new StartCaptureUseCase(consentUseCase, sessionRepository, recorderPort);
++  });
++
++  const validRequest: SourceSelectionRequest = {
++    attemptId: 'att-1',
++    sourceType: 'active_tab',
++    consentRevision: 1,
++    coordinatorRevision: 1
++  };
++
++  test('throws if capture already active', async () => {
++    activeSession = { id: 's1', sourceType: 'active_tab', consentRevision: 1, coordinatorRevision: 1, startedAt: 1000 };
++    await expect(useCase.coordinateStart(validRequest, 'stream-1')).rejects.toThrow('Capture already active');
++  });
++
++  test('throws if consent is not current or mismatched', async () => {
++    consentResult = { isCurrent: false, revision: 1 };
++    await expect(useCase.coordinateStart(validRequest, 'stream-1')).rejects.toThrow('Revision mismatch after selection');
++    
++    consentResult = { isCurrent: true, revision: 2 };
++    await expect(useCase.coordinateStart(validRequest, 'stream-1')).rejects.toThrow('Revision mismatch after selection');
++  });
++
++  test('successfully starts capture and transfers to recorder', async () => {
++    await useCase.coordinateStart(validRequest, 'stream-1');
++    expect(sessionRepository.createSession).toHaveBeenCalled();
++    expect(recorderPort.attachSource).toHaveBeenCalledWith('att-1', { streamId: 'stream-1', sourceType: 'active_tab' });
++    expect(activeSession?.sourceType).toBe('active_tab');
++  });
++});

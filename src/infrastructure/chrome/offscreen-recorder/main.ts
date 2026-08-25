@@ -1,3 +1,5 @@
+import '../offscreen_host';
+
 export const OFFSCREEN_RUNTIME_MARKER = 'tracet-offscreen';
 
 export function registerOffscreen(target: HTMLElement): void {

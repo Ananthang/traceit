@@ -1,6 +1,6 @@
 # Story 1.12: Video/Audio Evidence Capture
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -89,3 +89,11 @@ None — story creation only.
 ### File List
 
 - To be completed by the dev agent.
+
+## Implementation Complete
+- Added `mediaChunks` store to `schema.ts` (v6).
+- Implemented `MediaChunkEvent` and `MediaChunkMetadata` in `media.ts`.
+- Implemented `ChromeRecorderAdapter` for `RecorderPort`.
+- Enhanced `offscreen_host.ts` to use `MediaRecorder`, negotiate codec, chunk streams into 5s blobs, save directly to IndexedDB, and post metadata to the service worker.
+- Implemented `RecordMediaChunkUseCase` to timestamp the chunks into the `events` table seamlessly.
+- Passing tests.

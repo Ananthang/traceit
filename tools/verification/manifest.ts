@@ -141,4 +141,3 @@ export function validateVerificationManifest({
   return true;
 }
 
-export const externalScannersAuthoritative = false;

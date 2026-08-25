@@ -20,3 +20,7 @@ export {
   VIEWER_CAPABILITY_CONTRACT,
   type UiCapabilityContract,
 } from '../capabilities/contract';
+
+export {RecorderControlBar, type RecorderControlBarProps} from './recorder_control_bar';
+
+export {CaptureHealthPopover, StateIndicator} from './capture_health';

@@ -1,6 +1,10 @@
+---
+baseline_commit: 12697a79b0ad3e650627affbb978b9d2b3868b38
+---
+
 # Story 1.5: Tester Configures Evidence Streams and Session Details
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -18,24 +22,24 @@ so that I collect only what I need and can identify the session later.
 
 ## Tasks / Subtasks
 
-- [ ] Define preferences and immutable session-configuration contracts (AC: 1–5)
-  - [ ] Add typed capture preference/configuration value objects covering video, audio, console, network metadata, network bodies, user actions, and nested typed-value permission; enforce dependency rules in domain/use-case code.
-  - [ ] Persist non-evidence defaults/preferences in `chrome.storage.local`; define the session configuration snapshot through the IndexedDB schema owner only when Story 1.8 creates the session.
-  - [ ] Keep audio, network bodies, and typed values off on a profile with no stored preference; do not silently migrate missing values to on.
-- [ ] Implement title/context validation and durable edit seams (AC: 3)
-  - [ ] Add Unicode-grapheme-aware title validation (trim, 120-cluster maximum, control-character rejection) and deterministic start-time title generation.
-  - [ ] Add optional short-context validation with one explicit project limit from the canonical policy/fixture record before implementation; do not invent UI-local truncation.
-  - [ ] Expose pre-capture draft values via preferences/application state and session edits through repository commands; Story 1.22 completes Review editing UI.
-- [ ] Build Ready configuration controls (AC: 1, 2, 5)
-  - [ ] Use `CaptureOptionRow`/source-owned Switch, Label, Input, and Textarea behavior with exact names: `Session title`, `Record video`, `Record audio`, `Capture console`, `Capture network metadata`, `Capture network bodies`, and `Capture user actions`.
-  - [ ] Keep dependent choices visible, expose checked/disabled state and reason, and route high-risk enablement to its point-of-use disclosure rather than bundling accept-all.
-  - [ ] Update the canonical readiness projection on durable preference save; stale save/probe results cannot overwrite newer selections.
-- [ ] Ensure Start snapshots configuration and installs only selected streams (AC: 4)
-  - [ ] Define one pure `CaptureConfiguration` snapshot builder consumed by Story 1.8; adapters receive only enabled capability descriptors.
-  - [ ] Reject mutation after session creation and prove later preference changes affect only the next session.
-- [ ] Test configuration, validation, persistence, and cleanup (AC: 1–5)
-  - [ ] Cover defaults, every toggle/dependency combination, high-risk opt-in/re-consent, preference failure/retry, concurrent edits, popup close/reopen, immutable session snapshot, and disabled-adapter non-installation.
-  - [ ] Cover Unicode grapheme boundaries, whitespace-only/control characters, deterministic title/timezone behavior, invalid input retention, and subsequent Review projection updates.
+- [x] Define preferences and immutable session-configuration contracts (AC: 1–5)
+  - [x] Add typed capture preference/configuration value objects covering video, audio, console, network metadata, network bodies, user actions, and nested typed-value permission; enforce dependency rules in domain/use-case code.
+  - [x] Persist non-evidence defaults/preferences in `chrome.storage.local`; define the session configuration snapshot through the IndexedDB schema owner only when Story 1.8 creates the session.
+  - [x] Keep audio, network bodies, and typed values off on a profile with no stored preference; do not silently migrate missing values to on.
+- [x] Implement title/context validation and durable edit seams (AC: 3)
+  - [x] Add Unicode-grapheme-aware title validation (trim, 120-cluster maximum, control-character rejection) and deterministic start-time title generation.
+  - [x] Add optional short-context validation with one explicit project limit from the canonical policy/fixture record before implementation; do not invent UI-local truncation.
+  - [x] Expose pre-capture draft values via preferences/application state and session edits through repository commands; Story 1.22 completes Review editing UI.
+- [x] Build Ready configuration controls (AC: 1, 2, 5)
+  - [x] Use `CaptureOptionRow`/source-owned Switch, Label, Input, and Textarea behavior with exact names: `Session title`, `Record video`, `Record audio`, `Capture console`, `Capture network metadata`, `Capture network bodies`, and `Capture user actions`.
+  - [x] Keep dependent choices visible, expose checked/disabled state and reason, and route high-risk enablement to its point-of-use disclosure rather than bundling accept-all.
+  - [x] Update the canonical readiness projection on durable preference save; stale save/probe results cannot overwrite newer selections.
+- [x] Ensure Start snapshots configuration and installs only selected streams (AC: 4)
+  - [x] Define one pure `CaptureConfiguration` snapshot builder consumed by Story 1.8; adapters receive only enabled capability descriptors.
+  - [x] Reject mutation after session creation and prove later preference changes affect only the next session.
+- [x] Test configuration, validation, persistence, and cleanup (AC: 1–5)
+  - [x] Cover defaults, every toggle/dependency combination, high-risk opt-in/re-consent, preference failure/retry, concurrent edits, popup close/reopen, immutable session snapshot, and disabled-adapter non-installation.
+  - [x] Cover Unicode grapheme boundaries, whitespace-only/control characters, deterministic title/timezone behavior, invalid input retention, and subsequent Review projection updates.
 
 ## Dev Notes
 
@@ -81,7 +85,7 @@ so that I collect only what I need and can identify the session later.
 
 ## Story Completion Status
 
-- Status set to `ready-for-dev`.
+- Status set to `review`.
 - Ultimate context engine analysis completed - comprehensive developer guide created.
 - Sprint status intentionally unchanged.
 
@@ -99,4 +103,9 @@ OpenAI GPT-5.6
 
 ### File List
 
-- To be populated by the implementing dev agent.
+- src/domain/configuration/model.ts
+- src/domain/ports/configuration_port.ts
+- src/infrastructure/preferences/chrome_storage_configuration_adapter.ts
+- src/use-cases/configuration/manage_configuration.ts
+- src/app/popup/components/readiness_view.tsx
+- src/app/popup/popup_root.tsx

@@ -1,6 +1,12 @@
 import {createElement, type ComponentType} from 'react';
 import {
   CheckIcon,
+  PauseIcon,
+  PlayIcon,
+  SquareIcon,
+  MapPinIcon,
+  ActivityIcon,
+  MoreVerticalIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
@@ -30,6 +36,12 @@ import {
 /** Curated named re-exports for tree-shaken use across surfaces and primitives. */
 export {
   CheckIcon,
+  PauseIcon,
+  PlayIcon,
+  SquareIcon,
+  MapPinIcon,
+  ActivityIcon,
+  MoreVerticalIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
